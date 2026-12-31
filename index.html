@@ -245,7 +245,7 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
       <div class="row"><button type="button" class="btn ghost" id="bkcopy">전체 근무표 복사</button></div>
     </div>
     <details class="card" id="paid">
-      <summary>앱에서 사진 바로 읽기 (유료, API 키 필요)</summary>
+      <summary>앱에서 사진 바로 읽기 (무료 Google 키 또는 유료 키)</summary>
       <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
     <label class="drop" id="drop">
       <strong>근무표 사진 고르기</strong>
@@ -266,10 +266,11 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
     <div id="review" hidden style="display:flex;flex-direction:column;gap:12px"></div>
     <div class="set">
       <h2 style="margin:0">사진 읽기 설정</h2>
-      <label for="apikey" class="note">Anthropic API 키 (sk-ant-로 시작). 이 기기에만 저장되고, 사진을 읽을 때 api.anthropic.com 으로만 보내요.</label>
-      <input type="password" id="apikey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
+      <label for="apikey" class="note">API 키. 이 기기에만 저장되고, 사진을 읽을 때 그 키를 만든 곳(Google 또는 Anthropic)으로만 보내요.</label>
+      <input type="password" id="apikey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="키 붙여넣기">
       <div class="row"><button type="button" class="btn ghost" id="keysave">키 저장</button><button type="button" class="btn ghost" id="keydel">키 지우기</button><span class="note" id="keystate"></span></div>
-      <p class="note">키는 <a href="https://platform.claude.com/settings/keys" style="color:var(--accent)">platform.claude.com</a> 에서 만들 수 있어요. 사진 한 장을 읽을 때마다 사용료가 조금 나와요.</p>
+      <p class="note"><b>무료</b>: <a href="https://aistudio.google.com/apikey" style="color:var(--accent)">aistudio.google.com/apikey</a> 에서 Google 계정으로 키를 만들어요. 카드 등록이 없어요. 무료 키로 보낸 사진은 Google이 서비스 개선에 쓸 수 있고, 하루 사용 횟수에 한도가 있어요.</p>
+      <p class="note"><b>유료</b>: <a href="https://platform.claude.com/settings/keys" style="color:var(--accent)">platform.claude.com</a> 의 키(sk-ant-로 시작)를 넣으면 Claude로 읽어요. 사진 한 장마다 사용료가 나와요.</p>
     </div>
       </div>
     </details>
@@ -571,7 +572,7 @@ function clean(v){
   });
   return people.length?{year:y,month:m,ward:String(v.ward||'').trim().slice(0,30),people:people}:null;
 }
-var ERRS={401:'API 키가 맞지 않아요. 설정에서 키를 다시 확인해 주세요.',403:'이 키로는 사용할 수 없어요. 키 권한을 확인해 주세요.',429:'요청이 너무 많거나 사용 한도에 닿았어요. 조금 뒤에 다시 눌러 주세요.',529:'지금 서버가 바빠요. 조금 뒤에 다시 눌러 주세요.'};
+var ERRS={401:'API 키가 맞지 않아요. 설정에서 키를 다시 확인해 주세요.',403:'이 키로는 사용할 수 없어요. 키 권한을 확인해 주세요.',429:'요청이 너무 많거나 오늘 사용 한도에 닿았어요. 조금 뒤나 내일 다시 눌러 주세요.',529:'지금 서버가 바빠요. 조금 뒤에 다시 눌러 주세요.'};
 function getKey(){try{return localStorage.getItem('duty.key')||''}catch(e){return''}}
 function b64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1])};r.onerror=rej;r.readAsDataURL(blob)})}
 function parseJson(t){
@@ -601,6 +602,47 @@ function callClaude(key,blobs,signal){
     });
   });
 }
+var GAPI='https://generativelanguage.googleapis.com/v1beta/';
+function gFetch(path,key,opt){opt=opt||{};opt.headers=Object.assign({'x-goog-api-key':key},opt.headers||{});return fetch(GAPI+path,opt)}
+/* 무료로 쓸 수 있는 모델 이름은 자주 바뀌므로, 키로 모델 목록을 받아 사진을 읽을 수 있는 Flash 계열을 최신 순으로 고른다 */
+function gModels(key,signal){
+  return gFetch('models?pageSize=1000',key,{signal:signal}).then(function(r){
+    return r.json().catch(function(){return null}).then(function(j){
+      if(!r.ok)throw{status:r.status,detail:j&&j.error&&j.error.message,google:true};
+      var ver=function(n){var m=/gemini-(\d+(?:\.\d+)?)/.exec(n);return m?parseFloat(m[1]):0};
+      var list=((j&&j.models)||[]).filter(function(m){return(m.supportedGenerationMethods||[]).indexOf('generateContent')>=0}).map(function(m){return String(m.name||'').replace(/^models\//,'')})
+        .filter(function(n){return /^gemini-/.test(n)&&/flash/.test(n)&&!/lite|image|tts|live|audio|embed|native|robot|computer|thinking-exp/.test(n)});
+      list.sort(function(a,b){var la=/latest/.test(a)?1:0,lb=/latest/.test(b)?1:0;if(la!==lb)return lb-la;
+        if(ver(a)!==ver(b))return ver(b)-ver(a);var pa=/preview|exp/.test(a)?1:0,pb=/preview|exp/.test(b)?1:0;return pa-pb||a.length-b.length});
+      if(!list.length)throw{msg:'이 키로 쓸 수 있는 모델을 찾지 못했어요.'};
+      return list.slice(0,4);
+    });
+  });
+}
+function callGemini(key,blobs,signal){
+  return Promise.all(blobs.map(b64)).then(function(datas){
+    var parts=datas.map(function(d){return{inline_data:{mime_type:'image/jpeg',data:d}}});parts.push({text:PROMPT});
+    var body=JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{responseMimeType:'application/json'}});
+    return gModels(key,signal).then(function(models){
+      var i=0;
+      var next=function(){
+        var model=models[i++];
+        return gFetch('models/'+encodeURIComponent(model)+':generateContent',key,{method:'POST',headers:{'content-type':'application/json'},body:body,signal:signal}).then(function(r){
+          return r.json().catch(function(){return null}).then(function(j){
+            /* 한도 초과(429)나 없는 모델(404)이면 다음 후보로 넘어간다 */
+            if(!r.ok){if((r.status===429||r.status===404||r.status===503)&&i<models.length)return next();throw{status:r.status,detail:j&&j.error&&j.error.message,google:true}}
+            var c=j&&j.candidates&&j.candidates[0],t=c&&c.content&&c.content.parts?c.content.parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join(''):'';
+            var v=t?parseJson(t):null;
+            if(!v)throw{msg:c&&c.finishReason==='MAX_TOKENS'?'표가 너무 커서 끝까지 읽지 못했어요. 표 부분만 잡아서 다시 눌러 주세요.':'표를 읽지 못했어요. 표 부분만 잡아서 다시 눌러 주세요.'};
+            return v;
+          });
+        });
+      };
+      return next();
+    });
+  });
+}
+function readWith(key,blobs,signal){return /^sk-ant-/.test(key)?callClaude(key,blobs,signal):callGemini(key,blobs,signal)}
 $('#read').onclick=function(){
   if(imp.busy)return;
   var key=getKey();
@@ -608,19 +650,20 @@ $('#read').onclick=function(){
   imp.busy=true;$('#read').disabled=true;$('#stop').hidden=false;$('#review').hidden=true;pstatus('사진을 읽는 중이에요. 보통 30초에서 2분쯤 걸려요. 화면을 켜 둔 채로 기다려 주세요…');
   var ctl=imp.ctl=new AbortController();
   var fin=function(){imp.busy=false;$('#read').disabled=false;$('#stop').hidden=true};
-  makeTiles(3).then(function(blobs){return callClaude(key,blobs,ctl.signal)}).then(function(v){
+  makeTiles(3).then(function(blobs){return readWith(key,blobs,ctl.signal)}).then(function(v){
     fin();var r=clean(v);
     if(!r){pstatus('근무표를 찾지 못했어요. 표가 잘 보이는 사진으로 다시 해 보세요.',true);return}
     imp.result=r;pstatus('');renderReview();
   },function(e){
     fin();if(e&&e.name==='AbortError'){pstatus('멈췄어요.');return}
     if(e&&e.msg){pstatus(e.msg,true);return}
-    if(e&&e.status){pstatus(ERRS[e.status]||('사진을 읽지 못했어요 (오류 '+e.status+'). '+(e.detail||'')),true);return}
+    if(e&&e.status){if(e.google&&(e.status===400||e.status===403)&&/key|permission/i.test(e.detail||'')){pstatus(ERRS[401],true);return}
+      pstatus(ERRS[e.status]||('사진을 읽지 못했어요 (오류 '+e.status+'). '+(e.detail||'')),true);return}
     pstatus('인터넷 연결을 확인하고 다시 눌러 주세요.',true);
   });
 };
 $('#stop').onclick=function(){if(imp.ctl)imp.ctl.abort()};
-function keyState(){$('#keystate').textContent=getKey()?'키가 저장되어 있어요.':'저장된 키가 없어요.'}
+function keyState(){var k=getKey();$('#keystate').textContent=k?(/^sk-ant-/.test(k)?'유료 키가 저장되어 있어요.':'Google 키가 저장되어 있어요.'):'저장된 키가 없어요.';if(k)$('#paid').open=true}
 $('#keysave').onclick=function(){var v=$('#apikey').value.trim();if(!v){toast('키를 붙여 넣은 뒤 눌러 주세요.');return}
   try{localStorage.setItem('duty.key',v)}catch(e){toast('저장하지 못했어요.');return}$('#apikey').value='';keyState();toast('키를 저장했어요.')};
 $('#keydel').onclick=function(){try{localStorage.removeItem('duty.key')}catch(e){}keyState();toast('키를 지웠어요.')};
