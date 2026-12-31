@@ -540,15 +540,23 @@ $('#uncrop').onclick=function(){imp.crop=null;showCrop()};
 function sub(src,x,y,w,h){var t=document.createElement('canvas');t.width=Math.max(1,Math.round(w));t.height=Math.max(1,Math.round(h));t.getContext('2d').drawImage(src,x,y,w,h,0,0,t.width,t.height);return t}
 function fit(c){var m=Math.max(c.width,c.height);if(m<=2000)return c;var k=2000/m,t=document.createElement('canvas');t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t}
 function toBlob(c){c=fit(c);return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('blob'))},'image/jpeg',.92)})}
+/* 표 전체 1장 + 가로로 3등분한 확대본. 뒤쪽 조각에는 이름 열을 왼쪽에 다시 붙여 줄이 밀리지 않게 한다 */
+function withNames(base,x,w){
+  var H=base.height,nw=Math.round(base.width*0.13),gap=Math.max(4,Math.round(base.width*0.004));
+  var t=document.createElement('canvas');t.width=nw+gap+Math.round(w);t.height=H;var c=t.getContext('2d');
+  c.fillStyle='#d0021b';c.fillRect(0,0,t.width,H);c.drawImage(base,0,0,nw,H,0,0,nw,H);c.drawImage(base,x,0,w,H,nw+gap,0,Math.round(w),H);return t;
+}
 function makeTiles(max){
   var c=imp.cv,k=imp.crop,base=k?sub(c,k.x*c.width,k.y*c.height,k.w*c.width,k.h*c.height):c;
-  var out=[base],W=base.width,H=base.height,f=.58;
-  if(max>=3){ if(W>=H){out.push(sub(base,0,0,W*f,H),sub(base,W*(1-f),0,W*f,H))} else {out.push(sub(base,0,0,W,H*f),sub(base,0,H*(1-f),W,H*f))} }
+  var out=[base],W=base.width,H=base.height;
+  if(max>=4&&W>=H){out.push(sub(base,0,0,W*0.4,H),withNames(base,W*0.32,W*0.38),withNames(base,W*0.62,W*0.38))}
+  else if(max>=3){var f=.58;if(W>=H){out.push(sub(base,0,0,W*f,H),sub(base,W*(1-f),0,W*f,H))}else{out.push(sub(base,0,0,W,H*f),sub(base,0,H*(1-f),W,H*f))}}
   return Promise.all(out.slice(0,Math.max(1,max)).map(toBlob));
 }
 var PROMPT=[
 '첨부한 이미지는 병원 병동의 한 달 간호 근무표를 찍은 사진입니다. 사진이 90도 돌아가 있을 수 있습니다.',
-'첫 번째 이미지는 표 전체이고, 이미지가 더 있으면 같은 표의 앞쪽 절반과 뒤쪽 절반을 겹치게 확대한 것입니다(행 순서는 같음). 확대본으로 글자를 읽고 전체 이미지로 행과 열 위치를 맞추세요.',
+'첫 번째 이미지는 표 전체입니다. 이미지가 더 있으면 같은 표를 왼쪽부터 차례로, 서로 조금씩 겹치게 잘라 확대한 것입니다. 빨간 세로선이 있는 확대본은 선 왼쪽에 이름 열을 다시 붙여 둔 것이니, 같은 높이의 이름을 보고 어느 사람의 줄인지 확인하세요.',
+'확대본으로 글자를 읽고, 전체 이미지와 날짜 머리글로 열 위치를 맞추세요. 한 사람씩, 그 사람 줄의 가로선 사이에 있는 칸만 읽으세요. 위아래 줄과 섞이지 않게 줄마다 이름부터 다시 확인하세요.',
 '표에서 모든 사람의 행을 위에서부터 순서대로 읽어, 1일부터 말일까지 각 날짜 칸의 글자를 그대로 옮기세요.',
 '칸에 나오는 값의 예: D(데이), E(이브닝), N(나이트), /(오프), /*, 연*, D*, 83 같은 숫자 코드. 빈칸은 "" 로 적습니다. 보이는 글자를 바꾸지 말고 별표도 그대로 둡니다.',
 '"전달 잔여", "누적 잔여" 같은 날짜 앞의 열은 무시합니다. 날짜 뒤에 인쇄된 D, E, N 합계 열이 있으면 totals 에 숫자로 적고, 직접 센 개수와 다르면 그 행을 다시 확인해 칸 밀림을 고치세요.',
@@ -572,7 +580,7 @@ function clean(v){
   });
   return people.length?{year:y,month:m,ward:String(v.ward||'').trim().slice(0,30),people:people}:null;
 }
-var ERRS={401:'API 키가 맞지 않아요. 설정에서 키를 다시 확인해 주세요.',403:'이 키로는 사용할 수 없어요. 키 권한을 확인해 주세요.',429:'요청이 너무 많거나 오늘 사용 한도에 닿았어요. 조금 뒤나 내일 다시 눌러 주세요.',529:'지금 서버가 바빠요. 조금 뒤에 다시 눌러 주세요.'};
+var ERRS={401:'API 키가 맞지 않아요. 설정에서 키를 다시 확인해 주세요.',403:'이 키로는 사용할 수 없어요. 키 권한을 확인해 주세요.',429:'요청이 너무 많거나 오늘 사용 한도에 닿았어요. 조금 뒤나 내일 다시 눌러 주세요.',503:'지금 서버가 바빠요. 조금 뒤에 다시 눌러 주세요.',529:'지금 서버가 바빠요. 조금 뒤에 다시 눌러 주세요.'};
 function getKey(){try{return localStorage.getItem('duty.key')||''}catch(e){return''}}
 function b64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1])};r.onerror=rej;r.readAsDataURL(blob)})}
 function parseJson(t){
@@ -615,7 +623,7 @@ function gModels(key,signal){
       list.sort(function(a,b){var la=/latest/.test(a)?1:0,lb=/latest/.test(b)?1:0;if(la!==lb)return lb-la;
         if(ver(a)!==ver(b))return ver(b)-ver(a);var pa=/preview|exp/.test(a)?1:0,pb=/preview|exp/.test(b)?1:0;return pa-pb||a.length-b.length});
       if(!list.length)throw{msg:'이 키로 쓸 수 있는 모델을 찾지 못했어요.'};
-      return list.slice(0,4);
+      return list.slice(0,6);
     });
   });
 }
@@ -624,10 +632,13 @@ function callGemini(key,blobs,signal){
     var parts=datas.map(function(d){return{inline_data:{mime_type:'image/jpeg',data:d}}});parts.push({text:PROMPT});
     var body=JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{responseMimeType:'application/json'}});
     return gModels(key,signal).then(function(models){
-      var i=0;
+      var i=0,slow=0;
       var next=function(){
         var model=models[i++];
-        return gFetch('models/'+encodeURIComponent(model)+':generateContent',key,{method:'POST',headers:{'content-type':'application/json'},body:body,signal:signal}).then(function(r){
+        /* 응답이 3분 가까이 없으면 그 모델은 포기하고 다음 후보로 한 번만 더 시도한다 */
+        var tc=new AbortController(),late=false,tm=setTimeout(function(){late=true;tc.abort()},170000);
+        if(signal)signal.addEventListener('abort',function(){tc.abort()});
+        return gFetch('models/'+encodeURIComponent(model)+':generateContent',key,{method:'POST',headers:{'content-type':'application/json'},body:body,signal:tc.signal}).then(function(r){
           return r.json().catch(function(){return null}).then(function(j){
             /* 한도 초과(429)나 없는 모델(404)이면 다음 후보로 넘어간다 */
             if(!r.ok){if((r.status===429||r.status===404||r.status===503)&&i<models.length)return next();throw{status:r.status,detail:j&&j.error&&j.error.message,google:true}}
@@ -636,6 +647,10 @@ function callGemini(key,blobs,signal){
             if(!v)throw{msg:c&&c.finishReason==='MAX_TOKENS'?'표가 너무 커서 끝까지 읽지 못했어요. 표 부분만 잡아서 다시 눌러 주세요.':'표를 읽지 못했어요. 표 부분만 잡아서 다시 눌러 주세요.'};
             return v;
           });
+        }).then(function(v){clearTimeout(tm);return v},function(e){
+          clearTimeout(tm);
+          if(late){if(++slow<2&&i<models.length)return next();throw{msg:'지금 Google 서버가 너무 느려요. 조금 뒤에 다시 눌러 주세요.'}}
+          throw e;
         });
       };
       return next();
@@ -647,10 +662,10 @@ $('#read').onclick=function(){
   if(imp.busy)return;
   var key=getKey();
   if(!key){pstatus('먼저 아래에 API 키를 저장해 주세요.',true);return}
-  imp.busy=true;$('#read').disabled=true;$('#stop').hidden=false;$('#review').hidden=true;pstatus('사진을 읽는 중이에요. 보통 30초에서 2분쯤 걸려요. 화면을 켜 둔 채로 기다려 주세요…');
+  imp.busy=true;$('#read').disabled=true;$('#stop').hidden=false;$('#review').hidden=true;pstatus('사진을 읽는 중이에요. 보통 1분에서 4분쯤 걸려요. 화면을 켜 둔 채로 기다려 주세요…');
   var ctl=imp.ctl=new AbortController();
   var fin=function(){imp.busy=false;$('#read').disabled=false;$('#stop').hidden=true};
-  makeTiles(3).then(function(blobs){return readWith(key,blobs,ctl.signal)}).then(function(v){
+  makeTiles(4).then(function(blobs){return readWith(key,blobs,ctl.signal)}).then(function(v){
     fin();var r=clean(v);
     if(!r){pstatus('근무표를 찾지 못했어요. 표가 잘 보이는 사진으로 다시 해 보세요.',true);return}
     imp.result=r;pstatus('');renderReview();
@@ -697,7 +712,8 @@ function renderReview(){
     '<label>연도<input id="rv-year" type="number" inputmode="numeric" value="'+r.year+'"></label>'+
     '<label>월<input id="rv-month" type="number" inputmode="numeric" min="1" max="12" value="'+r.month+'"></label>'+
     '<label>병동<input id="rv-ward" class="wide" type="text" value="'+esc(r.ward)+'"></label></div>'+
-    '<p class="note" style="margin-top:10px">틀린 칸은 눌러서 D → E → N → 오프 → 연차 → 빈칸 순서로 바꿀 수 있어요.'+(meIdx<0?' 저장한 뒤 달력에서 내 이름을 설정해 주세요.':'')+'</p>'+
+    '<p class="note" style="margin-top:10px;color:var(--warn)">읽은 값은 칸이 옆으로 밀려 틀릴 수 있어요. 저장하기 전에 사진과 한 줄씩 꼭 대조해 주세요.</p>'+
+    '<p class="note" style="margin-top:6px">틀린 칸은 눌러서 D → E → N → 오프 → 연차 → 빈칸 순서로 바꿀 수 있어요.'+(meIdx<0?' 저장한 뒤 달력에서 내 이름을 설정해 주세요.':'')+'</p>'+
     '<ul class="flags" id="rv-flags"></ul></div>';
   h+='<div class="scroll"><table class="ro rv"><thead><tr><th class="nmcol">이름</th>';
   for(var d=1;d<=n;d++){var wd=(first+d-1)%7;h+='<th class="'+(wd===0?'we':wd===6?'sa':'')+'">'+d+'<br>'+WD[wd]+'</th>'}

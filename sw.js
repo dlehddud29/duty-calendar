@@ -1,5 +1,5 @@
 // 앱 파일을 기기에 저장해 두어 인터넷 없이도 열리게 한다. 새 버전은 다음에 열 때 반영된다.
-const CACHE = 'duty-v3';
+const CACHE = 'duty-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
