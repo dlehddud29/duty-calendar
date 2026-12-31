@@ -211,7 +211,8 @@
   function feature(cellPx, minInk, info) {
     var n = cellPx.length, sorted = Array.prototype.slice.call(cellPx).sort(function (a, b) { return a - b; });
     var bg = sorted[(n * 0.75) | 0], ink = new Float32Array(n), i, x, y;
-    for (i = 0; i < n; i++) ink[i] = Math.max(0, bg - cellPx[i]);
+    var gain = 150 / Math.max(25, bg); // 그림자 진 곳도 밝은 곳과 같은 진하기로 본다
+    for (i = 0; i < n; i++) ink[i] = Math.max(0, bg - cellPx[i]) * gain;
     ink = blur(ink);
     var mx = 0, e0 = 4;
     for (i = 0; i < n; i++) { x = i % S; y = (i / S) | 0; if (x >= e0 && x < S - e0 && y >= e0 && y < S - e0 && ink[i] > mx) mx = ink[i]; }
@@ -276,7 +277,7 @@
         if (grp.n >= 3 && grp.res.code !== '?') res = { code: grp.res.code, sure: grp.res.sure && (own.code === grp.res.code || !own.sure) && own.sim >= 0.7 };
         else res = { code: own.code, sure: own.sure };
         if (own.code !== res.code && own.sure) res.sure = false;
-        res.f = feats[i]; row.push(res);
+        res.f = feats[i]; res.sim = own.sim; row.push(res);
       }
       out.push(row);
     }
@@ -318,6 +319,165 @@
     var c0 = corr(0), best = 0, bv = c0;
     for (k = -E; k <= E; k++) { var q2 = corr(k); if (q2 > bv) { bv = q2; best = k; } }
     return (best !== 0 && bv > 0.6 && bv - c0 > 0.25) ? best : 0;
+  }
+  /* ---- 표를 스스로 찾기 ----
+     표의 선은 서로 이어진 가장 큰 검은 덩어리이고, 그 덩어리가 둘러싼 빈 곳 하나하나가 칸이다.
+     칸의 가운데 점들을 바둑판처럼 이어 붙이면 사진이 돌아가 있거나 비스듬해도 표의 자리를 알 수 있다. */
+  function findCells(img, k) {
+    var W = img.w, H = img.h, n = W * H, g = img.g, I = new Float64Array((W + 1) * (H + 1)), x, y, i;
+    for (y = 0; y < H; y++) { var s = 0; for (x = 0; x < W; x++) { s += g[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + s; } }
+    var R = Math.max(6, Math.round(Math.max(W, H) / 90)), ink = new Uint8Array(n);
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var x0 = Math.max(0, x - R), x1 = Math.min(W, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(H, y + R + 1);
+      var m = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      if (g[y * W + x] < m * k - 3) ink[y * W + x] = 1;
+    }
+    var lab = new Int32Array(n), st = new Int32Array(n), cur = 0, best = 0, bestExt = 0, top, p, q;
+    for (i = 0; i < n; i++) if (ink[i] && !lab[i]) {
+      cur++; top = 0; st[top++] = i; lab[i] = cur; var ax = W, bx = 0, ay = H, by = 0;
+      while (top) {
+        p = st[--top]; x = p % W; y = (p / W) | 0; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; q = yy * W + xx; if (ink[q] && !lab[q]) { lab[q] = cur; st[top++] = q; } }
+      }
+      var e = (bx - ax) * (by - ay); if (e > bestExt) { bestExt = e; best = cur; }
+    }
+    if (!best) return [];
+    var seen = new Uint8Array(n), out = [];
+    for (i = 0; i < n; i++) if (lab[i] !== best && !seen[i]) {
+      top = 0; st[top++] = i; seen[i] = 1; var c = 0, sx = 0, sy = 0, edge = false;
+      while (top) {
+        p = st[--top]; x = p % W; y = (p / W) | 0; c++; sx += x; sy += y; if (x === 0 || y === 0 || x === W - 1 || y === H - 1) edge = true;
+        if (x > 0 && !seen[p - 1] && lab[p - 1] !== best) { seen[p - 1] = 1; st[top++] = p - 1; }
+        if (x < W - 1 && !seen[p + 1] && lab[p + 1] !== best) { seen[p + 1] = 1; st[top++] = p + 1; }
+        if (y > 0 && !seen[p - W] && lab[p - W] !== best) { seen[p - W] = 1; st[top++] = p - W; }
+        if (y < H - 1 && !seen[p + W] && lab[p + W] !== best) { seen[p + W] = 1; st[top++] = p + W; }
+      }
+      if (!edge && c >= 60 && c < n / 100) out.push({ x: sx / c + 0.5, y: sy / c + 0.5, a: c });
+    }
+    return out;
+  }
+  function median(a) { a = a.slice().sort(function (p, q) { return p - q; }); return a[a.length >> 1]; }
+  /* 칸들에 (줄, 열) 번호를 붙인다. 반환: [{x,y,i,j}] */
+  function lattice(cells) {
+    if (cells.length < 60) return null;
+    /* 가장 흔한 크기 = 날짜 칸 */
+    var as = cells.map(function (c) { return c.a; }).sort(function (a, b) { return a - b; }), bn = 0, ba = 0;
+    as.forEach(function (a, i) { var j = i; while (j < as.length && as[j] <= a * 1.5) j++; if (j - i > bn) { bn = j - i; ba = as[(i + j) >> 1]; } });
+    var B = Math.sqrt(ba) * 2, buck = {}, key = function (x, y) { return Math.floor(x / B) + ',' + Math.floor(y / B); };
+    var use = cells.filter(function (c) { return c.a > ba * 0.35 && c.a < ba * 2.6; });
+    use.forEach(function (c) { var k = key(c.x, c.y); (buck[k] = buck[k] || []).push(c); });
+    var near = function (x, y, r) { var bd = r * r, bc = null; for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) (buck[key(x + a * B, y + b * B)] || []).forEach(function (c) { var d = (c.x - x) * (c.x - x) + (c.y - y) * (c.y - y); if (d < bd) { bd = d; bc = c; } }); return bc; };
+    /* 바둑판의 방향과 간격: 가장 가까운 이웃까지의 방향을 90도 단위로 접어 평균 낸다 */
+    var cs = 0, sn = 0, vs = [];
+    use.forEach(function (c) {
+      var bd = 1e18, bv = null;
+      for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) (buck[key(c.x + a * B, c.y + b * B)] || []).forEach(function (o) { if (o === c) return; var dx = o.x - c.x, dy = o.y - c.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; } if (d < B * B * 1.2) vs.push([dx, dy]); });
+    });
+    /* 이웃 방향 가운데 네 방향으로 가장 많이 겹치는 각도 */
+    var hist = new Float32Array(90); vs.forEach(function (v) { var t = Math.atan2(v[1], v[0]) * 180 / Math.PI; t = ((t % 90) + 90) % 90; var d = Math.hypot(v[0], v[1]); hist[Math.floor(t) % 90] += 1 / (d * d); });
+    var bt = 0, bh = -1, t; for (t = 0; t < 90; t++) { var h = 0; for (var q = -3; q <= 3; q++) h += hist[(t + q + 90) % 90]; if (h > bh) { bh = h; bt = t + 0.5; } }
+    var th = (bt > 45 ? bt - 90 : bt) * Math.PI / 180, ux = Math.cos(th), uy = Math.sin(th);
+    var step = function (ax, ay) { var ds = []; vs.forEach(function (v) { var al = v[0] * ax + v[1] * ay, ac = -v[0] * ay + v[1] * ax; if (al > 0 && Math.abs(ac) < 0.22 * al) ds.push(al); }); if (!ds.length) return 0; ds.sort(function (a, b) { return a - b; }); return ds[(ds.length * 0.35) | 0]; };
+    var su = step(ux, uy), sv = step(-uy, ux); if (!su || !sv) return null;
+    var done = [], starts = use.slice().sort(function (a, b) { return Math.abs(a.a - ba) - Math.abs(b.a - ba); });
+    for (var s0 = 0; s0 < starts.length; s0++) {
+      var c0 = starts[s0]; if (c0.g) continue;
+      var comp = [c0], at2 = {}; c0.g = 1; c0.i = 0; c0.j = 0; c0.u = [ux * su, uy * su]; c0.v = [-uy * sv, ux * sv]; at2['0,0'] = c0;
+      for (var hd = 0; hd < comp.length; hd++) {
+        var c = comp[hd];
+        [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(function (d) {
+          var i = c.i + d[0], j = c.j + d[1]; if (at2[i + ',' + j]) return;
+          var w = d[0] ? c.v : c.u, sg = d[0] + d[1], o = near(c.x + sg * w[0], c.y + sg * w[1], 0.3 * Math.min(Math.hypot(c.u[0], c.u[1]), Math.hypot(c.v[0], c.v[1])));
+          if (!o || o.g || o.a < c.a * 0.6 || o.a > c.a * 1.6) return;
+          var nw = [w[0] * 0.7 + sg * (o.x - c.x) * 0.3, w[1] * 0.7 + sg * (o.y - c.y) * 0.3];
+          o.g = 1; o.i = i; o.j = j; o.u = d[0] ? c.u : nw; o.v = d[0] ? nw : c.v; at2[i + ',' + j] = o; comp.push(o);
+        });
+      }
+      if (comp.length > done.length) done = comp;
+      if (done.length > use.length / 2 || s0 > 400) break;
+    }
+    return done.length >= 60 ? done : null;
+  }
+  /* 여러 점으로 원근 변환을 맞춘다(최소제곱, 튀는 점 제외) */
+  function fitMany(ps) {
+    var keep = ps, h = null;
+    for (var it = 0; it < 4; it++) {
+      var A = [], b = [], i, j;
+      for (i = 0; i < 8; i++) { A.push(new Array(8).fill(0)); A[i][i] = 1e-9; b.push(0); }
+      var add = function (r, y) { for (i = 0; i < 8; i++) { b[i] += r[i] * y; for (j = 0; j < 8; j++) A[i][j] += r[i] * r[j]; } };
+      keep.forEach(function (p) { add([p.u, p.v, 1, 0, 0, 0, -p.x * p.u, -p.x * p.v], p.x); add([0, 0, 0, p.u, p.v, 1, -p.y * p.u, -p.y * p.v], p.y); });
+      h = solve(A, b);
+      var er = ps.map(function (p) { var m = map(h, p.u, p.v); return Math.hypot(m[0] - p.x, m[1] - p.y); }), cut = Math.max(2, 3 * median(er));
+      keep = ps.filter(function (p, k) { return er[k] <= cut; });
+    }
+    return h;
+  }
+  /* 사진에서 근무표를 찾는다. months: 후보 달 [{y,m,days,first}] 을 그럴듯한 순서로.
+     반환: {rot: 시계 방향으로 몇 번 90도 돌려야 바로 서는지, taps: 네 귀퉁이 칸의 가운데(원래 사진 좌표), rows, month} 또는 null */
+  function autoFind(img, protoList, months, dbg) {
+    var L = null, ks = [0.86, 0.92, 0.78], a;
+    for (a = 0; a < ks.length; a++) { var q = lattice(findCells(img, ks[a])); if (q && (!L || q.length > L.length * 1.1)) L = q; }
+    if (!L) return null;
+    var best = null, minDays = Math.min.apply(null, months.map(function (m) { return m.days; }));
+    /* 네 방향을 모두 읽어 보고 글자가 가장 잘 읽히는 쪽을 고른다 */
+    for (var rot = 0; rot < 4; rot++) {
+      var pts = L.map(function (c) { return rot === 0 ? { r: c.i, c: c.j, x: c.x, y: c.y } : rot === 1 ? { r: c.j, c: -c.i, x: c.x, y: c.y } : rot === 2 ? { r: -c.i, c: -c.j, x: c.x, y: c.y } : { r: -c.j, c: c.i, x: c.x, y: c.y }; });
+      var cnt = {}, rcnt = {}; pts.forEach(function (p) { cnt[p.c] = (cnt[p.c] || 0) + 1; rcnt[p.r] = (rcnt[p.r] || 0) + 1; });
+      var ck = Object.keys(cnt).map(Number), rk = Object.keys(rcnt).map(Number).filter(function (r) { return rcnt[r] >= 6; });
+      if (!rk.length) continue;
+      var c0 = Math.min.apply(null, ck), c1 = Math.max.apply(null, ck), r0 = Math.min.apply(null, rk), r1 = Math.max.apply(null, rk), cols = c1 - c0 + 1, rows = r1 - r0 + 1;
+      if (cols < minDays || rows < 2 || cols > 60 || rows > 70) continue;
+      var h = fitMany(pts.map(function (p) { return { u: (p.c - c0 + 0.5) / cols, v: (p.r - r0 + 0.5) / rows, x: p.x, y: p.y }; }));
+      var g = fitGrid(img, UNIT.map(function (d) { var m = map(h, d[0], d[1]); return { x: m[0], y: m[1] }; }), cols, rows, true), res = read(img, g, protoList);
+      /* 칸마다: 아는 글자면 +, 모르는 글자면 -, 빈칸은 0 */
+      var val = res.map(function (row) { return row.map(function (e) { return !e.f ? 0 : e.sim >= 0.8 && e.sure ? 1 : e.sim >= 0.7 ? 0.1 : -1; }); });
+      var good = val.map(function (row) { var s = 0, n = 0; row.forEach(function (v) { if (v) n++; s += v; }); return n >= 5 ? s / n : 0; });
+      /* 근무 줄이 이어진 가장 좋은 구간 */
+      var bs = 0, ra = 0, rb = -1, run = 0, st = 0;
+      for (var r = 0; r < rows; r++) { run += good[r] - 0.35 * (good[r] ? 1 : 0.3); if (run <= 0) { run = 0; st = r + 1; } else if (run > bs) { bs = run; ra = st; rb = r; } }
+      if (dbg) dbg({ rot: rot, cols: cols, rows: rows, cells: L.length, q: g.quality, bs: bs, good: good.map(function (v) { return v.toFixed(1); }).join(' ') });
+      if (rb >= ra && (!best || bs > best.bs)) best = { bs: bs, rot: rot, res: res, g: g, val: val, ra: ra, rb: rb, cols: cols, rows: rows };
+    }
+    if (!best) return null;
+    /* 날짜 열: 아는 글자가 많은 열이 이어지고, 회색 칠이 주말과 맞는 자리와 달을 고른다 */
+    var G = best.g, nr = best.rb - best.ra + 1, colv = [], dark = [], c2, k;
+    var pt = patch(img, G, best.ra, best.rb + 1, 0, best.cols, 6);
+    for (c2 = 0; c2 < best.cols; c2++) {
+      var s = 0; for (r = best.ra; r <= best.rb; r++) s += best.val[r][c2]; colv.push(s / nr);
+      var v = []; for (var y = 0; y < pt.h; y++) for (var x = 1; x < 5; x++) v.push(pt.g[y * pt.w + c2 * 6 + x]); v.sort(function (p, q) { return p - q; }); dark.push(255 - v[(v.length * 0.7) | 0]);
+    }
+    /* 둘레 열보다 뚜렷이 어두운 열 = 회색으로 칠한 열(주말, 공휴일) */
+    var diff = dark.map(function (d, i) { return d - median(dark.slice(Math.max(0, i - 6), i + 7)); }), top = diff.slice().sort(function (p, q) { return q - p; })[3];
+    /* 머리글의 요일은 7칸마다 같은 글자가 되풀이된다. 그런 열만 날짜 열이다 */
+    var head = null, hn = 0;
+    for (r = Math.max(0, best.ra - 3); r <= best.ra; r++) {
+      var hr = best.res[r].map(function (e, i) { if (!e.f) return 0; var m = 0; [-28, -21, -14, -7, 7, 14, 21, 28].forEach(function (o) { var q = best.res[r][i + o]; if (q && q.f) m = Math.max(m, dot(e.f, q.f)); }); return m >= 0.8 ? 1 : 0; });
+      var cnt2 = hr.reduce(function (p, q) { return p + q; }, 0); if (cnt2 > hn) { hn = cnt2; head = hr; }
+    }
+    if (hn < 18) head = null;
+    var gray = diff.map(function (d) { return top > 12 && d > top * 0.5; }), pick = null;
+    months.forEach(function (mo, mi) {
+      for (var s0 = 0; s0 + mo.days <= best.cols; s0++) {
+        var sc = -0.02 * mi, sum = 0, miss = 0;
+        for (k = 0; k < best.cols; k++) {
+          var d = k - s0, inside = d >= 0 && d < mo.days, wd = (mo.first + d) % 7;
+          if (!inside) { sc -= (head ? 1.6 * head[k] : 0) + (head ? 0.7 : 1) * Math.max(0, colv[k]) + (gray[k] ? 1.5 : 0); continue; }
+          sum += colv[k]; sc += head ? (head[k] ? 1 : -1.3) : colv[k];
+          if (top > 12) { if (wd === 0 || wd === 6) { if (!gray[k]) { sc -= 1; miss++; } } else if (gray[k]) sc -= 0.35; } // 평일의 회색은 공휴일일 수 있다
+        }
+        if (!pick || sc > pick.sc) pick = { sc: sc, s0: s0, mo: mo, miss: miss, sum: sum / mo.days };
+      }
+    });
+    if (dbg) dbg({ pick: pick, rowsFrom: best.ra, rowsTo: best.rb, colv: colv.map(function (v) { return v.toFixed(1); }).join(' '), gray: gray.map(Number).join(''), head: head && head.join('') });
+    if (!pick || pick.sum < 0.3) return null;
+    /* 그 자리만 다시 정확히 맞춰 읽고, 위아래의 머리글 줄과 빈 줄을 덜어 낸다 */
+    var days = pick.mo.days, taps = function (g2, i0, r0, r1) { return [point(g2, i0 + 0.5, r0 + 0.5), point(g2, i0 + days - 0.5, r0 + 0.5), point(g2, i0 + days - 0.5, r1 + 0.5), point(g2, i0 + 0.5, r1 + 0.5)]; };
+    if (nr < 2) return null;
+    var g3 = fitGrid(img, cornersFromCenters(taps(G, pick.s0, best.ra, best.rb), days, nr), days, nr), res3 = read(img, g3, protoList);
+    var known = res3.map(function (row) { var n = 0, all = 0; row.forEach(function (e) { if (e.f) { all++; if (e.sim >= 0.8 && e.code !== '?') n++; } }); return n >= 3 && n >= all * 0.5; });
+    var t0 = 0, t1 = nr - 1; while (t0 < t1 && !known[t0]) t0++; while (t1 > t0 && !known[t1]) t1--;
+    if (t1 - t0 < 1) return null;
+    return { rot: best.rot, rows: t1 - t0 + 1, month: pick.mo, shaded: top > 12 && pick.miss <= 1, taps: taps(g3, 0, t0, t1) };
   }
   function pack(f) { var a = new Array(f.length); for (var i = 0; i < f.length; i++) a[i] = Math.round(f[i] * 255); return a; }
   function unpack(a) { var f = new Float32Array(a.length), n = 0, i; for (i = 0; i < a.length; i++) { f[i] = a[i]; n += a[i] * a[i]; } n = Math.sqrt(n) || 1; for (i = 0; i < f.length; i++) f[i] /= n; return f; }
@@ -388,6 +548,6 @@
     (learned || []).forEach(function (p) { if (p && typeof p.code === 'string' && p.f && p.f.length === F * F) out.push({ code: p.code, f: unpack(p.f) }); });
     return out;
   }
-  root.DutyReader = { homography: homography, map: map, cornersFromCenters: cornersFromCenters, fitGrid: fitGrid, point: point, columnShift: columnShift, countRows: countRows, read: read, patch: patch, pack: pack, protos: protos };
+  root.DutyReader = { homography: homography, map: map, cornersFromCenters: cornersFromCenters, fitGrid: fitGrid, point: point, columnShift: columnShift, autoFind: autoFind, countRows: countRows, read: read, patch: patch, pack: pack, protos: protos };
   if (typeof module !== 'undefined') module.exports = root.DutyReader;
 })(typeof self !== 'undefined' ? self : globalThis);

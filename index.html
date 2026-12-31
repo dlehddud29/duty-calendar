@@ -160,9 +160,6 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
 .drop span{color:var(--muted);font-size:13.5px}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
 .drop:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-.stage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface);line-height:0}
-.stage canvas{width:100%;height:auto;display:block}
-#cropbox{position:absolute;border:2px solid var(--accent);box-shadow:0 0 0 4000px rgba(0,0,0,.45);pointer-events:none}
 .status{font-size:14px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
 .status.err{border-color:var(--warn);color:var(--warn)}
 .meta{display:flex;flex-wrap:wrap;gap:10px}
@@ -183,7 +180,7 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
 .cnt b{min-width:44px;text-align:center}
 .cnt button{width:40px;height:40px;padding:0;font-size:20px}
 .set{display:flex;flex-direction:column;gap:10px}
-.set input[type=password],.set textarea{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:9px 10px;font-size:15px;width:100%;font-family:inherit;color:inherit}
+.set textarea{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:9px 10px;font-size:15px;width:100%;font-family:inherit;color:inherit}
 .set textarea{min-height:70px;font-size:12px}
 .steps{margin:0;padding-left:20px;color:var(--muted);font-size:13.5px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);z-index:10}
@@ -238,12 +235,13 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <section id="v-photo" hidden style="display:flex;flex-direction:column;gap:12px">
     <div class="card set" id="scan">
       <h2 style="margin:0">사진으로 근무표 넣기</h2>
-      <p class="note">인터넷도 키도 필요 없어요. 사진은 이 폰 밖으로 나가지 않아요.</p>
+      <p class="note">사진만 올리면 알아서 표를 찾아 읽어요. 옆으로 눕거나 비스듬해도 괜찮아요. 사진은 이 폰 밖으로 나가지 않아요.</p>
       <label class="drop" id="sdrop">
-        <strong>근무표 사진 고르기</strong>
-        <span>표가 사진에 크게, 글자가 또렷하게 나오도록 찍어 주세요.</span>
+        <strong>근무표 사진 올리기</strong>
+        <span>찍어 둔 사진, 지금 찍은 사진, 화면 캡처 모두 돼요. 1일부터 말일까지 다 나오면 돼요.</span>
         <input type="file" id="sfile" accept="image/*">
       </label>
+      <div class="row"><button type="button" class="btn ghost" id="spaste">복사한 사진 붙여넣기</button></div>
       <div id="swork" hidden style="display:flex;flex-direction:column;gap:10px">
         <div class="meta">
           <label>연도<input id="s-year" type="number" inputmode="numeric"></label>
@@ -251,7 +249,8 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
         </div>
         <div class="status" id="sguide" role="status"></div>
         <div class="zoomwrap" id="szoom"><canvas id="scv"></canvas></div>
-        <div class="row">
+        <div class="row" id="sauto" hidden><button type="button" class="btn ghost" id="smanual">표가 잘못 잡혔으면 직접 맞추기</button></div>
+        <div class="row" id="stools" hidden>
           <button type="button" class="btn ghost" id="sredo">다시 누르기</button>
           <button type="button" class="btn ghost" id="sbig">크게</button>
           <button type="button" class="btn ghost" id="ssmall">작게</button>
@@ -278,34 +277,6 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
       <p class="note">근무표는 이 기기에만 저장돼요. 폰을 바꿀 때는 복사해서 새 폰의 위 칸에 붙여 넣으세요.</p>
       <div class="row"><button type="button" class="btn ghost" id="bkcopy">전체 근무표 복사</button></div>
     </div>
-    <details class="card" id="paid">
-      <summary>다른 방법: AI에게 보내서 읽기 (Google 무료 키 또는 유료 키)</summary>
-      <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
-    <label class="drop" id="drop">
-      <strong>근무표 사진 고르기</strong>
-      <span>찍어 둔 사진이나 지금 찍은 사진을 올려 주세요. 옆으로 누운 사진도 괜찮아요.</span>
-      <input type="file" id="file" accept="image/jpeg,image/png,image/webp">
-    </label>
-    <div id="stagewrap" hidden style="display:flex;flex-direction:column;gap:10px">
-      <div class="stage" id="stage"><canvas id="cv"></canvas><div id="cropbox" hidden></div></div>
-      <p class="note">표 부분만 손가락으로 끌어서 네모로 잡으면 더 정확하게 읽어요. 글자가 똑바로 보이게 돌려 주세요.</p>
-      <div class="row">
-        <button type="button" class="btn ghost" id="rot">90° 돌리기</button>
-        <button type="button" class="btn ghost" id="uncrop" hidden>선택 지우기</button>
-        <button type="button" class="btn" id="read">근무표 읽기</button>
-        <button type="button" class="btn ghost" id="stop" hidden>멈추기</button>
-      </div>
-    </div>
-    <div class="set">
-      <h2 style="margin:0">사진 읽기 설정</h2>
-      <label for="apikey" class="note">API 키. 이 기기에만 저장되고, 사진을 읽을 때 그 키를 만든 곳(Google 또는 Anthropic)으로만 보내요.</label>
-      <input type="password" id="apikey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="키 붙여넣기">
-      <div class="row"><button type="button" class="btn ghost" id="keysave">키 저장</button><button type="button" class="btn ghost" id="keydel">키 지우기</button><span class="note" id="keystate"></span></div>
-      <p class="note"><b>무료</b>: <a href="https://aistudio.google.com/apikey" style="color:var(--accent)">aistudio.google.com/apikey</a> 에서 Google 계정으로 키를 만들어요. 카드 등록이 없어요. 무료 키로 보낸 사진은 Google이 서비스 개선에 쓸 수 있고, 하루 사용 횟수에 한도가 있어요.</p>
-      <p class="note"><b>유료</b>: <a href="https://platform.claude.com/settings/keys" style="color:var(--accent)">platform.claude.com</a> 의 키(sk-ant-로 시작)를 넣으면 Claude로 읽어요. 사진 한 장마다 사용료가 나와요.</p>
-    </div>
-      </div>
-    </details>
   </section>
 </div>
 <div id="toast" role="status" hidden></div>
@@ -540,66 +511,8 @@ function route(){var h=(location.hash||'').slice(1);state.tab=(h==='roster'||h==
 addEventListener('hashchange',route);
 
 /* ---------- 사진 읽기 ---------- */
-var imp={cv:$('#cv'),crop:null,ctl:null,result:null,busy:false};
+var imp={result:null};
 function pstatus(msg,err){var s=$('#pstatus');s.hidden=!msg;s.textContent=msg||'';s.className='status'+(err?' err':'')}
-function showCrop(){
-  var b=$('#cropbox'),c=imp.crop; b.hidden=!c; $('#uncrop').hidden=!c;
-  if(c){b.style.left=c.x*100+'%';b.style.top=c.y*100+'%';b.style.width=c.w*100+'%';b.style.height=c.h*100+'%'}
-}
-$('#file').addEventListener('change',function(){
-  var f=this.files&&this.files[0]; if(!f)return;
-  var done=function(src,w,h){
-    var s=Math.min(1,3200/Math.max(w,h)); imp.cv.width=Math.round(w*s); imp.cv.height=Math.round(h*s);
-    imp.cv.getContext('2d').drawImage(src,0,0,imp.cv.width,imp.cv.height);
-    imp.crop=null; showCrop(); $('#stagewrap').hidden=false; $('#review').hidden=true;  pstatus('');
-  };
-  var viaImg=function(){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){done(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.onerror=function(){pstatus('이 사진을 열 수 없어요. JPG나 PNG 사진으로 다시 골라 주세요.',true)};im.src=u};
-  if(window.createImageBitmap)createImageBitmap(f,{imageOrientation:'from-image'}).then(function(bm){done(bm,bm.width,bm.height)},viaImg); else viaImg();
-});
-$('#rot').onclick=function(){
-  var c=imp.cv,t=document.createElement('canvas');t.width=c.height;t.height=c.width;
-  var x=t.getContext('2d');x.translate(t.width,0);x.rotate(Math.PI/2);x.drawImage(c,0,0);
-  c.width=t.width;c.height=t.height;c.getContext('2d').drawImage(t,0,0);imp.crop=null;showCrop();
-};
-$('#uncrop').onclick=function(){imp.crop=null;showCrop()};
-(function(){
-  var st=$('#stage'),start=null;
-  function pt(e){var r=st.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}}
-  st.addEventListener('pointerdown',function(e){if(imp.busy)return;start=pt(e);try{st.setPointerCapture(e.pointerId)}catch(_){}});
-  st.addEventListener('pointermove',function(e){if(!start)return;var p=pt(e);imp.crop={x:Math.min(start.x,p.x),y:Math.min(start.y,p.y),w:Math.abs(p.x-start.x),h:Math.abs(p.y-start.y)};showCrop()});
-  var end=function(){if(!start)return;start=null;if(imp.crop&&(imp.crop.w<.05||imp.crop.h<.05))imp.crop=null;showCrop()};
-  st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
-})();
-function sub(src,x,y,w,h){var t=document.createElement('canvas');t.width=Math.max(1,Math.round(w));t.height=Math.max(1,Math.round(h));t.getContext('2d').drawImage(src,x,y,w,h,0,0,t.width,t.height);return t}
-function fit(c){var m=Math.max(c.width,c.height);if(m<=2000)return c;var k=2000/m,t=document.createElement('canvas');t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t}
-function toBlob(c){c=fit(c);return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('blob'))},'image/jpeg',.92)})}
-/* 표 전체 1장 + 가로로 3등분한 확대본. 뒤쪽 조각에는 이름 열을 왼쪽에 다시 붙여 줄이 밀리지 않게 한다 */
-function withNames(base,x,w){
-  var H=base.height,nw=Math.round(base.width*0.13),gap=Math.max(4,Math.round(base.width*0.004));
-  var t=document.createElement('canvas');t.width=nw+gap+Math.round(w);t.height=H;var c=t.getContext('2d');
-  c.fillStyle='#d0021b';c.fillRect(0,0,t.width,H);c.drawImage(base,0,0,nw,H,0,0,nw,H);c.drawImage(base,x,0,w,H,nw+gap,0,Math.round(w),H);return t;
-}
-function makeTiles(max){
-  var c=imp.cv,k=imp.crop,base=k?sub(c,k.x*c.width,k.y*c.height,k.w*c.width,k.h*c.height):c;
-  var out=[base],W=base.width,H=base.height;
-  if(max>=4&&W>=H){out.push(sub(base,0,0,W*0.4,H),withNames(base,W*0.32,W*0.38),withNames(base,W*0.62,W*0.38))}
-  else if(max>=3){var f=.58;if(W>=H){out.push(sub(base,0,0,W*f,H),sub(base,W*(1-f),0,W*f,H))}else{out.push(sub(base,0,0,W,H*f),sub(base,0,H*(1-f),W,H*f))}}
-  return Promise.all(out.slice(0,Math.max(1,max)).map(toBlob));
-}
-var PROMPT=[
-'첨부한 이미지는 병원 병동의 한 달 간호 근무표를 찍은 사진입니다. 사진이 90도 돌아가 있을 수 있습니다.',
-'첫 번째 이미지는 표 전체입니다. 이미지가 더 있으면 같은 표를 왼쪽부터 차례로, 서로 조금씩 겹치게 잘라 확대한 것입니다. 빨간 세로선이 있는 확대본은 선 왼쪽에 이름 열을 다시 붙여 둔 것이니, 같은 높이의 이름을 보고 어느 사람의 줄인지 확인하세요.',
-'확대본으로 글자를 읽고, 전체 이미지와 날짜 머리글로 열 위치를 맞추세요. 한 사람씩, 그 사람 줄의 가로선 사이에 있는 칸만 읽으세요. 위아래 줄과 섞이지 않게 줄마다 이름부터 다시 확인하세요.',
-'표에서 모든 사람의 행을 위에서부터 순서대로 읽어, 1일부터 말일까지 각 날짜 칸의 글자를 그대로 옮기세요.',
-'칸에 나오는 값의 예: D(데이), E(이브닝), N(나이트), /(오프), /*, 연*, D*, 83 같은 숫자 코드. 빈칸은 "" 로 적습니다. 보이는 글자를 바꾸지 말고 별표도 그대로 둡니다.',
-'"전달 잔여", "누적 잔여" 같은 날짜 앞의 열은 무시합니다. 날짜 뒤에 인쇄된 D, E, N 합계 열이 있으면 totals 에 숫자로 적고, 직접 센 개수와 다르면 그 행을 다시 확인해 칸 밀림을 고치세요.',
-'days 배열 길이는 반드시 그 달의 일수와 같아야 합니다. 이름 앞의 직종(RN, DCN, 기능 등)은 role 에 적습니다.',
-'다음 모양의 JSON 하나만 답하세요. 다른 글은 쓰지 마세요.',
-'{"year":2027,"month":1,"ward":"061병동","people":[{"role":"RN","name":"홍길동","days":["D","E","/"],"totals":{"D":8,"E":7,"N":6}}]}'
-].join('\n');
-function counts(days){var c={D:0,E:0,N:0};days.forEach(function(x){var k=kind(x);if(k==='day')c.D++;else if(k==='eve')c.E++;else if(k==='night')c.N++});return c}
-function mismatch(p){var t=p.totals;if(!t)return null;var c=counts(p.days),ok=['D','E','N'].every(function(k){return typeof t[k]!=='number'||t[k]===c[k]});
-  return ok?null:'사진 합계 D'+t.D+' E'+t.E+' N'+t.N+' · 읽은 값 D'+c.D+' E'+c.E+' N'+c.N}
 function clean(v){
   if(!v||typeof v!=='object'||!Array.isArray(v.people))return null;
   var t=today(),y=parseInt(v.year,10),m=parseInt(v.month,10);
@@ -607,115 +520,11 @@ function clean(v){
   var n=dim(y,m),people=v.people.filter(function(p){return p&&typeof p==='object'}).slice(0,60).map(function(p){
     var days=(Array.isArray(p.days)?p.days:[]).slice(0,n).map(function(x){return String(x==null?'':x).trim().slice(0,6)});
     while(days.length<n)days.push('');
-    var tt=p.totals&&typeof p.totals==='object'?{D:+p.totals.D,E:+p.totals.E,N:+p.totals.N}:null;
-    if(tt)['D','E','N'].forEach(function(k){if(!isFinite(tt[k]))delete tt[k]});
-    return{name:String(p.name||'').trim().slice(0,20),role:String(p.role||'').trim().slice(0,10),days:days,totals:tt};
+    return{name:String(p.name||'').trim().slice(0,20),role:String(p.role||'').trim().slice(0,10),days:days};
   });
   return people.length?{year:y,month:m,ward:String(v.ward||'').trim().slice(0,30),people:people}:null;
 }
-var ERRS={401:'API 키가 맞지 않아요. 설정에서 키를 다시 확인해 주세요.',403:'이 키로는 사용할 수 없어요. 키 권한을 확인해 주세요.',429:'요청이 너무 많거나 오늘 사용 한도에 닿았어요. 조금 뒤나 내일 다시 눌러 주세요.',503:'지금 서버가 바빠요. 조금 뒤에 다시 눌러 주세요.',529:'지금 서버가 바빠요. 조금 뒤에 다시 눌러 주세요.'};
-function getKey(){try{return localStorage.getItem('duty.key')||''}catch(e){return''}}
-function b64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1])};r.onerror=rej;r.readAsDataURL(blob)})}
-function parseJson(t){
-  var m=/```(?:json)?\s*([\s\S]*?)```/.exec(t),c=m?m[1]:t,i=c.indexOf('{'),j=c.lastIndexOf('}');
-  if(i<0||j<=i)return null; try{return JSON.parse(c.slice(i,j+1))}catch(e){return null}
-}
-function callClaude(key,blobs,signal){
-  return Promise.all(blobs.map(b64)).then(function(datas){
-    var content=datas.map(function(d){return{type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}}});
-    content.push({type:'text',text:PROMPT});
-    var body={model:'claude-opus-5-6',max_tokens:16000,output_config:{effort:'medium'},messages:[{role:'user',content:content}]};
-    var send=function(fb){
-      var h={'content-type':'application/json','x-api-key':key,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
-      var bd=body; if(fb){h['anthropic-beta']='server-side-fallback-2026-07-01';bd=Object.assign({fallbacks:'default'},body)}
-      return fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:h,body:JSON.stringify(bd),signal:signal});
-    };
-    /* 거절 시 대체 모델로 넘기는 옵션을 먼저 쓰고, 그 옵션 때문에 요청이 거부되면 옵션 없이 한 번 더 보낸다 */
-    return send(true).then(function(r){return r.status===400?send(false):r},function(e){if(e&&e.name==='AbortError')throw e;return send(false)});
-  }).then(function(r){
-    return r.json().catch(function(){return null}).then(function(j){
-      if(!r.ok)throw{status:r.status,detail:j&&j.error&&j.error.message};
-      if(!j||j.stop_reason==='refusal')throw{msg:'이 사진은 읽지 못했어요. 표가 잘 보이게 다시 찍어 주세요.'};
-      var t=(j.content||[]).filter(function(c){return c.type==='text'}).map(function(c){return c.text}).join('');
-      var v=parseJson(t);
-      if(!v)throw{msg:j.stop_reason==='max_tokens'?'표가 너무 커서 끝까지 읽지 못했어요. 표 부분만 잡아서 다시 눌러 주세요.':'표를 읽지 못했어요. 표 부분만 잡아서 다시 눌러 주세요.'};
-      return v;
-    });
-  });
-}
-var GAPI='https://generativelanguage.googleapis.com/v1beta/';
-function gFetch(path,key,opt){opt=opt||{};opt.headers=Object.assign({'x-goog-api-key':key},opt.headers||{});return fetch(GAPI+path,opt)}
-/* 무료로 쓸 수 있는 모델 이름은 자주 바뀌므로, 키로 모델 목록을 받아 사진을 읽을 수 있는 Flash 계열을 최신 순으로 고른다 */
-function gModels(key,signal){
-  return gFetch('models?pageSize=1000',key,{signal:signal}).then(function(r){
-    return r.json().catch(function(){return null}).then(function(j){
-      if(!r.ok)throw{status:r.status,detail:j&&j.error&&j.error.message,google:true};
-      var ver=function(n){var m=/gemini-(\d+(?:\.\d+)?)/.exec(n);return m?parseFloat(m[1]):0};
-      var list=((j&&j.models)||[]).filter(function(m){return(m.supportedGenerationMethods||[]).indexOf('generateContent')>=0}).map(function(m){return String(m.name||'').replace(/^models\//,'')})
-        .filter(function(n){return /^gemini-/.test(n)&&/flash/.test(n)&&!/lite|image|tts|live|audio|embed|native|robot|computer|thinking-exp/.test(n)});
-      list.sort(function(a,b){var la=/latest/.test(a)?1:0,lb=/latest/.test(b)?1:0;if(la!==lb)return lb-la;
-        if(ver(a)!==ver(b))return ver(b)-ver(a);var pa=/preview|exp/.test(a)?1:0,pb=/preview|exp/.test(b)?1:0;return pa-pb||a.length-b.length});
-      if(!list.length)throw{msg:'이 키로 쓸 수 있는 모델을 찾지 못했어요.'};
-      return list.slice(0,6);
-    });
-  });
-}
-function callGemini(key,blobs,signal){
-  return Promise.all(blobs.map(b64)).then(function(datas){
-    var parts=datas.map(function(d){return{inline_data:{mime_type:'image/jpeg',data:d}}});parts.push({text:PROMPT});
-    var body=JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{responseMimeType:'application/json'}});
-    return gModels(key,signal).then(function(models){
-      var i=0,slow=0;
-      var next=function(){
-        var model=models[i++];
-        /* 응답이 3분 가까이 없으면 그 모델은 포기하고 다음 후보로 한 번만 더 시도한다 */
-        var tc=new AbortController(),late=false,tm=setTimeout(function(){late=true;tc.abort()},170000);
-        if(signal)signal.addEventListener('abort',function(){tc.abort()});
-        return gFetch('models/'+encodeURIComponent(model)+':generateContent',key,{method:'POST',headers:{'content-type':'application/json'},body:body,signal:tc.signal}).then(function(r){
-          return r.json().catch(function(){return null}).then(function(j){
-            /* 한도 초과(429)나 없는 모델(404)이면 다음 후보로 넘어간다 */
-            if(!r.ok){if((r.status===429||r.status===404||r.status===503)&&i<models.length)return next();throw{status:r.status,detail:j&&j.error&&j.error.message,google:true}}
-            var c=j&&j.candidates&&j.candidates[0],t=c&&c.content&&c.content.parts?c.content.parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join(''):'';
-            var v=t?parseJson(t):null;
-            if(!v)throw{msg:c&&c.finishReason==='MAX_TOKENS'?'표가 너무 커서 끝까지 읽지 못했어요. 표 부분만 잡아서 다시 눌러 주세요.':'표를 읽지 못했어요. 표 부분만 잡아서 다시 눌러 주세요.'};
-            return v;
-          });
-        }).then(function(v){clearTimeout(tm);return v},function(e){
-          clearTimeout(tm);
-          if(late){if(++slow<2&&i<models.length)return next();throw{msg:'지금 Google 서버가 너무 느려요. 조금 뒤에 다시 눌러 주세요.'}}
-          throw e;
-        });
-      };
-      return next();
-    });
-  });
-}
-function readWith(key,blobs,signal){return /^sk-ant-/.test(key)?callClaude(key,blobs,signal):callGemini(key,blobs,signal)}
-$('#read').onclick=function(){
-  if(imp.busy)return;
-  var key=getKey();
-  if(!key){pstatus('먼저 아래에 API 키를 저장해 주세요.',true);return}
-  imp.busy=true;$('#read').disabled=true;$('#stop').hidden=false;$('#review').hidden=true;pstatus('사진을 읽는 중이에요. 보통 1분에서 4분쯤 걸려요. 화면을 켜 둔 채로 기다려 주세요…');
-  var ctl=imp.ctl=new AbortController();
-  var fin=function(){imp.busy=false;$('#read').disabled=false;$('#stop').hidden=true};
-  makeTiles(4).then(function(blobs){return readWith(key,blobs,ctl.signal)}).then(function(v){
-    fin();var r=clean(v);
-    if(!r){pstatus('근무표를 찾지 못했어요. 표가 잘 보이는 사진으로 다시 해 보세요.',true);return}
-    imp.result=r;pstatus('');renderReview();
-  },function(e){
-    fin();if(e&&e.name==='AbortError'){pstatus('멈췄어요.');return}
-    if(e&&e.msg){pstatus(e.msg,true);return}
-    if(e&&e.status){if(e.google&&(e.status===400||e.status===403)&&/key|permission/i.test(e.detail||'')){pstatus(ERRS[401],true);return}
-      pstatus(ERRS[e.status]||('사진을 읽지 못했어요 (오류 '+e.status+'). '+(e.detail||'')),true);return}
-    pstatus('인터넷 연결을 확인하고 다시 눌러 주세요.',true);
-  });
-};
-$('#stop').onclick=function(){if(imp.ctl)imp.ctl.abort()};
-function keyState(){var k=getKey();$('#keystate').textContent=k?(/^sk-ant-/.test(k)?'유료 키가 저장되어 있어요.':'Google 키가 저장되어 있어요.'):'저장된 키가 없어요.';if(k)$('#paid').open=true}
-$('#keysave').onclick=function(){var v=$('#apikey').value.trim();if(!v){toast('키를 붙여 넣은 뒤 눌러 주세요.');return}
-  try{localStorage.setItem('duty.key',v)}catch(e){toast('저장하지 못했어요.');return}$('#apikey').value='';keyState();toast('키를 저장했어요.')};
-$('#keydel').onclick=function(){try{localStorage.removeItem('duty.key')}catch(e){}keyState();toast('키를 지웠어요.')};
-keyState();
+try{localStorage.removeItem('duty.key')}catch(e){} // 예전 버전에서 저장한 키를 지운다
 $('#bkcopy').onclick=function(){
   var t=JSON.stringify({app:'duty',me:state.me,months:state.months});
   var done=function(){toast('복사했어요. 새 기기의 근무표 추가 탭에서 가져오세요.')};
@@ -739,7 +548,7 @@ $('#bkload').onclick=function(){
 
 
 /* ---------- 사진을 이 기기에서 읽기 ---------- */
-var R=window.DutyReader, scan={src:null,img:null,taps:[],grid:null,rows:0,zoom:1};
+var R=window.DutyReader, scan={src:null,img:null,taps:[],grid:null,rows:0,zoom:1,auto:false,job:0};
 function sguide(html,err){var s=$('#sguide');s.innerHTML=html;s.className='status'+(err?' err':'')}
 function sYM(){var y=parseInt($('#s-year').value,10),m=parseInt($('#s-month').value,10);return(y>2000&&y<2100&&m>=1&&m<=12)?{y:y,m:m}:null}
 function learned(){try{var v=JSON.parse(localStorage.getItem('duty.protos')||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
@@ -765,37 +574,83 @@ function sDraw(){
     for(i=0;i<=g.rows;i++){for(t=0;t<=g.cols;t++){p=R.point(g,t,i);t?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y)}}
     x.stroke();
   }
-  scan.taps.forEach(function(q,k){
+  if(!scan.auto)scan.taps.forEach(function(q,k){
     var r=13*u;x.beginPath();x.arc(q.x,q.y,r,0,7);x.fillStyle='rgba(220,30,30,.88)';x.fill();
     x.fillStyle='#fff';x.font='bold '+Math.round(15*u)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(k+1),q.x,q.y);
   });
 }
-function sReset(keepPhoto){scan.taps=[];scan.grid=null;scan.rows=0;$('#srows').hidden=true;$('#review').hidden=true;imp.result=null;pstatus('');if(keepPhoto){sDraw();sStep()}}
-$('#sfile').addEventListener('change',function(){
-  var f=this.files&&this.files[0]; if(!f)return;
+/* 직접 누르는 방식으로 바꾼다 */
+function sManual(msg){
+  var w=$('#szoom'),c=scan.src;scan.auto=false;$('#sauto').hidden=true;$('#stools').hidden=false;
+  /* 칸 하나가 손가락으로 누르기 좋은 크기가 되도록 크게 보여 준다 */
+  scan.zoom=Math.max(w.clientWidth||320,c.width>=c.height?2200:1300);sReset(true);
+  if(msg)$('#sguide').insertAdjacentHTML('afterbegin',msg+'<br>');
+}
+$('#smanual').onclick=function(){sManual('')};
+function sMonths(only){
+  var base;if(only)base=[only];else{
+    var l=yms(),t=today(),y=t.y,m=t.m;if(l.length){var last=l[l.length-1].split('-');y=+last[0];m=+last[1]+1}
+    base=[0,1,-1,2,-2,3,4,5,-3,6].map(function(k){var d=new Date(y,m-1+k,1);return{y:d.getFullYear(),m:d.getMonth()+1}});
+  }
+  return base.map(function(b){return{y:b.y,m:b.m,days:dim(b.y,b.m),first:new Date(b.y,b.m-1,1).getDay()}});
+}
+/* 사진에서 표를 스스로 찾아 읽는다. only 를 주면 그 달로 읽는다 */
+function sAuto(only){
+  var job=++scan.job;scan.taps=[];scan.grid=null;scan.rows=0;$('#srows').hidden=true;$('#sauto').hidden=true;$('#stools').hidden=true;$('#review').hidden=true;imp.result=null;pstatus('');
+  scan.zoom=$('#szoom').clientWidth||320;sDraw();sguide('표를 찾아 읽는 중이에요. 몇 초만 기다려 주세요…');
+  setTimeout(function(){
+    if(job!==scan.job)return;var a=null;
+    try{a=R.autoFind(sGray(),R.protos(learned()),sMonths(only))}catch(e){}
+    if(!a){if(!only&&!sYM()){var b=sMonths()[0];$('#s-year').value=b.y;$('#s-month').value=b.m}
+      sManual('<b>표를 스스로 찾지 못했어요.</b> 표 전체가 나온 다른 사진을 올리거나, 아래 순서대로 직접 눌러 주세요.');return}
+    /* 바로 서게 돌리고, 찾은 자리도 함께 돌린다 */
+    for(var k=0;k<a.rot;k++){var H=scan.src.height;a.taps=a.taps.map(function(p){return{x:H-p.y,y:p.x}});sTurn()}
+    $('#s-year').value=a.month.y;$('#s-month').value=a.month.m;scan.auto=true;scan.taps=a.taps;sRun(a.rows);
+  },40);
+}
+function sReset(keepPhoto){scan.job++;scan.taps=[];scan.grid=null;scan.rows=0;$('#srows').hidden=true;$('#review').hidden=true;imp.result=null;pstatus('');if(keepPhoto){sDraw();sStep()}}
+function sOpen(f){
+  if(!f)return;$('#s-year').value='';$('#s-month').value='';
   var done=function(src,w,h){
-    var k=Math.min(1,3000/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
-    c.getContext('2d').drawImage(src,0,0,c.width,c.height);scan.src=c;scan.img=null;
-    /* 칸 하나가 손가락으로 누르기 좋은 크기가 되도록 크게 보여 준다 */
-    scan.zoom=Math.max($('#szoom').clientWidth||320,c.width>=c.height?2200:1300);
-    if(!sYM()){var l=yms(),t=today(),y=t.y,m=t.m;if(l.length){var last=l[l.length-1].split('-');y=+last[0];m=+last[1]+1;if(m>12){m=1;y++}}$('#s-year').value=y;$('#s-month').value=m}
-    $('#swork').hidden=false;sReset(true);
+    var L=Math.max(w,h),k=L>3000?3000/L:L<1600?1600/L:1,c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+    var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);scan.src=c;scan.img=null;
+    $('#swork').hidden=false;sAuto();
   };
-  var viaImg=function(){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){done(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.onerror=function(){$('#swork').hidden=true;pstatus('이 사진을 열 수 없어요. 다른 사진으로 다시 골라 주세요.',true)};im.src=u};
+  var viaImg=function(){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){done(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.onerror=function(){URL.revokeObjectURL(u);$('#swork').hidden=true;$('#review').hidden=true;pstatus('이 파일은 사진으로 열 수 없어요. 사진을 화면 캡처해서 올려 보세요.',true)};im.src=u};
   if(window.createImageBitmap)createImageBitmap(f,{imageOrientation:'from-image'}).then(function(bm){done(bm,bm.width,bm.height)},viaImg); else viaImg();
-});
-$('#srot').onclick=function(){
-  var c=scan.src;if(!c)return;var t=document.createElement('canvas');t.width=c.height;t.height=c.width;
-  var x=t.getContext('2d');x.translate(t.width,0);x.rotate(Math.PI/2);x.drawImage(c,0,0);
-  scan.zoom=scan.zoom*t.width/c.width;scan.src=t;scan.img=null;sReset(true);
+}
+$('#sfile').addEventListener('change',function(){var f=this.files&&this.files[0];sOpen(f);this.value=''});
+function imageIn(dt){var l=dt?Array.prototype.slice.call(dt.files||[]):[];return l.filter(function(f){return/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name||'')})[0]||null}
+function goPhoto(f){if(state.tab!=='photo'){location.hash='#photo';route()}sOpen(f)}
+addEventListener('paste',function(e){var f=imageIn(e.clipboardData);if(f){e.preventDefault();goPhoto(f)}});
+addEventListener('dragover',function(e){e.preventDefault()});
+addEventListener('drop',function(e){e.preventDefault();var f=imageIn(e.dataTransfer);if(f)goPhoto(f)});
+$('#spaste').onclick=function(){
+  var no=function(){toast('복사한 사진이 없거나 붙여넣기가 막혀 있어요. 위에서 사진을 골라 주세요.')};
+  if(!(navigator.clipboard&&navigator.clipboard.read)){no();return}
+  navigator.clipboard.read().then(function(items){
+    for(var i=0;i<items.length;i++){var t=items[i].types.filter(function(x){return/^image\//.test(x)})[0];if(t)return items[i].getType(t).then(sOpen)}
+    no();
+  }).catch(no);
 };
+/* 안드로이드의 「공유」로 받은 사진 (sw.js 가 잠깐 담아 둔다) */
+function takeShared(){
+  if(!window.caches||!/[?&]shared=1/.test(location.search))return;
+  history.replaceState(null,'',location.pathname+'#photo');route();
+  caches.open('duty-share').then(function(c){return c.match('photo').then(function(r){return r?r.blob().then(function(b){return c.delete('photo').then(function(){sOpen(b)})}):null})}).catch(function(){});
+}
+function sTurn(){
+  var c=scan.src,t=document.createElement('canvas');t.width=c.height;t.height=c.width;
+  var x=t.getContext('2d');x.translate(t.width,0);x.rotate(Math.PI/2);x.drawImage(c,0,0);scan.src=t;scan.img=null;
+}
+$('#srot').onclick=function(){if(!scan.src)return;var w=scan.src.width;sTurn();scan.zoom=scan.zoom*scan.src.width/w;sReset(true)};
 function sZoom(k){if(!scan.src)return;var w=$('#szoom'),cx=(w.scrollLeft+w.clientWidth/2)/scan.zoom,cy=(w.scrollTop+w.clientHeight/2)/scan.zoom;
   scan.zoom=Math.min(6000,Math.max(w.clientWidth||320,scan.zoom*k));sDraw();w.scrollLeft=cx*scan.zoom-w.clientWidth/2;w.scrollTop=cy*scan.zoom-w.clientHeight/2}
 $('#sbig').onclick=function(){sZoom(1.35)};$('#ssmall').onclick=function(){sZoom(1/1.35)};
 $('#sredo').onclick=function(){sReset(true)};
-$('#s-year').onchange=$('#s-month').onchange=function(){if(scan.src)sReset(true)};
+$('#s-year').onchange=$('#s-month').onchange=function(){if(!scan.src)return;var ym=sYM();if(scan.auto&&ym)sAuto(ym);else if(ym||!scan.auto)sReset(true)};
 $('#scv').addEventListener('click',function(e){
-  if(!scan.src||scan.taps.length>=4)return; if(!sYM()){sStep();return}
+  if(!scan.src||scan.auto||$('#stools').hidden||scan.taps.length>=4)return; if(!sYM()){sStep();return}
   var c=this,r=c.getBoundingClientRect(),k=c.width/r.width;
   scan.taps.push({x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k});sDraw();
   if(scan.taps.length<4){sStep();return}
@@ -818,42 +673,45 @@ function sRun(rowsWanted){
     var fitAt=function(tp){return R.fitGrid(img,R.cornersFromCenters(tp,cols,rows),cols,rows)};
     g=fitAt(taps);
     var we=[];for(var d=1;d<=cols;d++){var wd=new Date(ym.y,ym.m-1,d).getDay();we.push(wd===0||wd===6)}
-    var sh=R.columnShift(img,g,we);
+    var sh=scan.auto?0:R.columnShift(img,g,we);
     if(sh){var ex={x:(taps[1].x-taps[0].x)/(cols-1),y:(taps[1].y-taps[0].y)/(cols-1)};g=fitAt(taps.map(function(p){return{x:p.x+sh*ex.x,y:p.y+sh*ex.y}}))}
     var res=R.read(img,g,R.protos(learned()));
-  }catch(err){scan.taps=[];sDraw();sguide('읽는 중에 문제가 생겼어요. 다시 눌러 주세요.',true);return}
-  scan.grid=g;scan.rows=rows;sDraw();$('#srows').hidden=false;$('#scount').textContent=rows+'명';
+  }catch(err){sManual('<b>읽는 중에 문제가 생겼어요.</b>');return}
+  scan.grid=g;scan.rows=rows;sDraw();$('#srows').hidden=false;$('#scount').textContent=rows+'명';$('#sauto').hidden=!scan.auto;
   var prevYm=yms().filter(function(k){return k<ymOf(ym.y,ym.m)}).pop()||yms().pop(),prev=prevYm?state.months[prevYm]:null;
   var people=res.map(function(row,i){var old=prev&&prev.people[i];
     return{role:old?old.role:'',name:old?old.name:'',days:row.map(function(c){return c.code}),unsure:row.map(function(c){return!c.sure}),feat:row.map(function(c){return c.f}),touched:{}}});
   imp.result={year:ym.y,month:ym.m,ward:prev?prev.ward:'',people:people,cv:{img:img,g:g,poor:g.quality<0.965,names:!!prev}};
-  sguide(g.quality<0.965?'빨간 선이 표의 칸과 잘 맞지 않아요. 「다시 누르기」를 눌러 칸 한가운데를 다시 눌러 주세요.':'빨간 선이 표의 칸에 맞게 그려졌는지 보고, 아래에서 읽은 결과를 확인해 주세요.',g.quality<0.965);
+  if(scan.auto)sguide('<b>'+ym.y+'년 '+ym.m+'월, '+rows+'명</b>으로 읽었어요. 다르면 위아래에서 고쳐 주세요. 빨간 선이 날짜 칸에 맞는지 보고, 아래에서 결과를 확인해 주세요.');
+  else sguide(g.quality<0.965?'빨간 선이 표의 칸과 잘 맞지 않아요. 「다시 누르기」를 눌러 칸 한가운데를 다시 눌러 주세요.':'빨간 선이 표의 칸에 맞게 그려졌는지 보고, 아래에서 읽은 결과를 확인해 주세요.',g.quality<0.965);
   renderReview();
 }
-$('#sminus').onclick=function(){if(scan.rows>2)sRun(scan.rows-1)};
-$('#splus').onclick=function(){if(scan.rows&&scan.rows<60)sRun(scan.rows+1)};
+/* 스스로 찾았을 때는 맨 아래 줄을 빼거나 더하고, 직접 눌렀을 때는 누른 두 줄 사이를 다시 나눈다 */
+function sCount(d){
+  var n=scan.rows+d,g=scan.grid;if(!g||n<2||n>60)return;
+  if(scan.auto){scan.taps[2]=R.point(g,g.cols-0.5,n-0.5);scan.taps[3]=R.point(g,0.5,n-0.5)}
+  sRun(n);
+}
+$('#sminus').onclick=function(){sCount(-1)};
+$('#splus').onclick=function(){sCount(1)};
 function paint(cv,pt){cv.width=pt.w;cv.height=pt.h;var x=cv.getContext('2d'),im=x.createImageData(pt.w,pt.h),d=im.data;for(var i=0,j=0;i<pt.g.length;i++,j+=4){d[j]=d[j+1]=d[j+2]=pt.g[i];d[j+3]=255}x.putImageData(im,0,0)}
 
 function renderReview(){
   var r=imp.result,n=dim(r.year,r.month),first=new Date(r.year,r.month-1,1).getDay();
   var meIdx=-1;r.people.forEach(function(p,i){if(p.name===state.me)meIdx=i});
-  var bad=r.people.map(mismatch);
   var h='<div class="card"><h2>읽은 결과를 확인해 주세요</h2><div class="meta">'+
-    (r.cv?'<label>근무표<input type="text" value="'+r.year+'년 '+r.month+'월" disabled></label>':
-    '<label>연도<input id="rv-year" type="number" inputmode="numeric" value="'+r.year+'"></label>'+
-    '<label>월<input id="rv-month" type="number" inputmode="numeric" min="1" max="12" value="'+r.month+'"></label>')+
+    '<label>근무표<input type="text" value="'+r.year+'년 '+r.month+'월" disabled></label>'+
     '<label>병동<input id="rv-ward" class="wide" type="text" value="'+esc(r.ward)+'"></label></div>'+
-    (r.cv?'<p class="note" style="margin-top:10px">줄마다 위는 <b>사진</b>, 아래는 <b>읽은 값</b>이에요. 서로 다른 칸이 있는지 봐 주세요. <b style="color:#E8730C">주황색 테두리</b>는 자신 없는 칸이에요.'+(r.cv.names?' 이름은 지난달 순서대로 넣었으니 사진과 다르면 고쳐 주세요.':' 이름은 사진을 보고 적어 주세요. 다음 달부터는 자동으로 채워져요.')+'</p>'
-      :'<p class="note" style="margin-top:10px;color:var(--warn)">읽은 값은 칸이 옆으로 밀려 틀릴 수 있어요. 저장하기 전에 사진과 한 줄씩 꼭 대조해 주세요.</p>')+
+    '<p class="note" style="margin-top:10px">줄마다 위는 <b>사진</b>, 아래는 <b>읽은 값</b>이에요. 서로 다른 칸이 있는지 봐 주세요. <b style="color:#E8730C">주황색 테두리</b>는 자신 없는 칸이에요.'+(r.cv.names?' 이름은 지난달 순서대로 넣었으니 사진과 다르면 고쳐 주세요.':' 이름은 사진을 보고 적어 주세요. 다음 달부터는 자동으로 채워져요.')+'</p>'+
     '<p class="note" style="margin-top:6px">틀린 칸은 눌러서 D → E → N → 오프 → 연차 → 빈칸 순서로 바꿀 수 있어요.'+(meIdx<0?' 저장한 뒤 달력에서 내 이름을 설정해 주세요.':'')+'</p>'+
     '<ul class="flags" id="rv-flags"></ul></div>';
   h+='<div class="scroll"><table class="ro rv"><thead><tr><th class="nmcol">이름</th>';
   for(var d=1;d<=n;d++){var wd=(first+d-1)%7;h+='<th class="'+(wd===0?'we':wd===6?'sa':'')+'">'+d+'<br>'+WD[wd]+'</th>'}
   h+='</tr></thead><tbody>';
-  if(r.cv)h+='<tr class="ph"><th class="nmcol"></th><td colspan="'+n+'"><canvas id="rv-head"></canvas></td></tr>';
+  h+='<tr class="ph"><th class="nmcol"></th><td colspan="'+n+'"><canvas id="rv-head"></canvas></td></tr>';
   r.people.forEach(function(p,i){
-    if(r.cv)h+='<tr class="ph"><th class="nmcol"><canvas data-nm="'+i+'"></canvas></th><td colspan="'+n+'"><canvas data-st="'+i+'"></canvas></td></tr>';
-    h+='<tr data-row="'+i+'" class="'+(bad[i]?'bad':'')+'"><th class="nmcol"><input id="rv-name-'+i+'" type="text" aria-label="'+(i+1)+'번째 이름" value="'+esc(p.name)+'"></th>';
+    h+='<tr class="ph"><th class="nmcol"><canvas data-nm="'+i+'"></canvas></th><td colspan="'+n+'"><canvas data-st="'+i+'"></canvas></td></tr>';
+    h+='<tr data-row="'+i+'"><th class="nmcol"><input id="rv-name-'+i+'" type="text" aria-label="'+(i+1)+'번째 이름" value="'+esc(p.name)+'"></th>';
     for(var d=0;d<n;d++){var c=p.days[d];h+='<td><button type="button" class="k-'+kind(c)+(p.unsure&&p.unsure[d]?' un':'')+'" data-rv="'+i+'" data-d="'+d+'">'+esc(c==='/'?'·':c)+'</button></td>'}
     h+='</tr>';
   });
@@ -870,14 +728,13 @@ function renderReview(){
   }
 }
 function flags(){
-  var r=imp.result,items=[];
-  r.people.forEach(function(p,i){var m=mismatch(p),tr=document.querySelector('#review tr[data-row="'+i+'"]');if(tr)tr.className=m?'bad':'';if(m)items.push((p.name||(i+1)+'번째 줄')+': '+m)});
-  var ul=$('#rv-flags');ul.textContent='';items.forEach(function(t){var li=document.createElement('li');li.textContent='합계가 안 맞아요. '+t;ul.appendChild(li)});
-  if(r.cv){var un=0,q=0;r.people.forEach(function(p){p.days.forEach(function(c,d){if(c==='?')q++;else if(p.unsure[d]&&!p.touched[d])un++})});
+  var r=imp.result;
+  var ul=$('#rv-flags');ul.textContent='';
+  var un=0,q=0;r.people.forEach(function(p){p.days.forEach(function(c,d){if(c==='?')q++;else if(p.unsure[d]&&!p.touched[d])un++})});
     var add=function(t){var li=document.createElement('li');li.textContent=t;ul.appendChild(li)};
-    if(r.cv.poor)add('칸이 표와 잘 맞지 않았어요. 사진 줄이 칸마다 반듯하게 잘려 있지 않으면 위에서 「다시 누르기」를 해 주세요.');
+    if(r.cv.poor)add('칸이 표와 잘 맞지 않았어요. 사진 줄이 칸마다 반듯하게 잘려 있지 않으면 위에서 표를 직접 맞추거나 더 반듯한 사진을 올려 주세요.');
     if(q)add('읽지 못한 칸(?)이 '+q+'개 있어요. 눌러서 맞는 근무로 바꿔 주세요.');
-    if(un)add('자신 없는 칸이 '+un+'개 있어요. 주황색 테두리 칸을 사진과 견주어 봐 주세요.')}
+    if(un)add('자신 없는 칸이 '+un+'개 있어요. 주황색 테두리 칸을 사진과 견주어 봐 주세요.');
   var ym=ymOf(r.year,r.month);$('#rv-over').textContent=state.months[ym]?r.year+'년 '+r.month+'월 근무표가 이미 있어요. 저장하면 새로 읽은 것으로 바뀝니다.':'';
 }
 var CYCLE=['D','E','N','/','연',''];
@@ -887,7 +744,7 @@ $('#review').addEventListener('click',function(e){
     p.days[d]=c;if(p.touched)p.touched[d]=true;b.className='k-'+kind(c);b.textContent=c==='/'?'·':c;flags();return}
   if(e.target.id==='rv-save'){
     var r=imp.result,names={},dup=false;
-    if(r.cv&&r.people.some(function(p){return!p.name})){pstatus('이름이 비어 있는 줄이 있어요. 사진의 이름을 보고 모두 적어 주세요.',true);return}
+    if(r.people.some(function(p){return!p.name})){pstatus('이름이 비어 있는 줄이 있어요. 사진의 이름을 보고 모두 적어 주세요.',true);return}
     r.people=r.people.filter(function(p){return p.name});
     r.people.forEach(function(p){if(names[p.name])dup=true;names[p.name]=1});
     if(!r.people.length){pstatus('이름이 있는 줄이 없어요.',true);return}
@@ -898,11 +755,11 @@ $('#review').addEventListener('click',function(e){
       /* 사용자가 고친 칸의 글자 모양을 기억해 두어 다음부터 덜 틀리게 한다 */
       var mem=learned();r.people.forEach(function(p){Object.keys(p.touched).forEach(function(d){var f=p.feat[d],c=p.days[d];if(f&&c)mem.push({code:c,f:R.pack(f)})})});
       try{localStorage.setItem('duty.protos',JSON.stringify(mem.slice(-150)))}catch(e){}
-      $('#swork').hidden=true;$('#sfile').value='';scan.src=null;scan.img=null;scan.taps=[];scan.grid=null;
+      $('#swork').hidden=true;scan.src=null;scan.img=null;scan.taps=[];scan.grid=null;
     }
     var doc={ym:ymOf(r.year,r.month),year:r.year,month:r.month,ward:r.ward,people:r.people.map(function(p){return{name:p.name,role:p.role,days:p.days}})};
     state.ym=doc.ym;state.day=null;state.view=null;saveMonth(doc);pickDefaults();if(!state.me)toast('저장했어요. 달력에서 내 이름을 누르고 나로 설정해 주세요.');
-    $('#review').hidden=true;$('#stagewrap').hidden=true;$('#file').value='';imp.result=null;pstatus('');
+    $('#review').hidden=true;imp.result=null;pstatus('');
     if(state.me)toast(doc.year+'년 '+doc.month+'월 근무표를 저장했어요.');location.hash='#calendar';route();
   }
 });
@@ -910,12 +767,6 @@ $('#review').addEventListener('change',function(e){
   var r=imp.result,t=e.target;if(!r)return;
   if(t.id==='rv-ward'){r.ward=t.value.trim().slice(0,30);return}
   var m=/^rv-name-(\d+)$/.exec(t.id);if(m){r.people[+m[1]].name=t.value.trim().slice(0,20);flags();return}
-  if(t.id==='rv-year'||t.id==='rv-month'){
-    var y=parseInt($('#rv-year').value,10),mo=parseInt($('#rv-month').value,10);
-    if(!(y>2000&&y<2100)||!(mo>=1&&mo<=12)){pstatus('연도와 월을 다시 확인해 주세요.',true);return}
-    pstatus('');r.year=y;r.month=mo;var n=dim(y,mo);
-    r.people.forEach(function(p){p.days=p.days.slice(0,n);while(p.days.length<n)p.days.push('')});renderReview();
-  }
 });
 
 /* ---------- 시작 ---------- */
@@ -940,6 +791,7 @@ function start(saved){
   });
 }
 if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
+takeShared();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
