@@ -197,15 +197,15 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <nav class="tabs" aria-label="화면">
     <a href="#calendar" data-tab="calendar">달력</a>
     <a href="#roster" data-tab="roster">전체 근무표</a>
-    <a href="#photo" data-tab="photo">사진으로 추가</a>
+    <a href="#photo" data-tab="photo">근무표 추가</a>
   </nav>
 
   <div class="status" id="loading">근무표를 불러오는 중입니다…</div>
 
   <div class="card" id="empty" hidden>
     <h2>아직 근무표가 없어요</h2>
-    <p style="margin:0 0 12px">근무표 사진을 올리면 달력으로 만들어 드려요.</p>
-    <a class="btn" href="#photo" style="text-decoration:none;display:inline-block">사진으로 추가</a>
+    <p style="margin:0 0 12px">Claude 페이지에서 읽은 근무표를 복사해 와서 넣을 수 있어요.</p>
+    <a class="btn" href="#photo" style="text-decoration:none;display:inline-block">근무표 추가</a>
   </div>
 
   <section id="v-calendar" hidden style="display:flex;flex-direction:column;gap:14px">
@@ -227,6 +227,26 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <section class="card" id="budcard" hidden></section>
 
   <section id="v-photo" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div class="card set">
+      <h2 style="margin:0">새 근무표 넣기 (무료)</h2>
+      <ol class="steps" id="howto">
+        <li>Claude 앱의 「간호 근무 달력」 페이지에서 근무표 사진을 읽고 저장해요.</li>
+        <li>그 페이지의 「전체 근무표」 탭에서 「설치한 앱으로 옮기기」를 눌러 복사해요.</li>
+        <li>여기로 돌아와 아래 버튼을 눌러요.</li>
+      </ol>
+      <div class="row"><button type="button" class="btn" id="bkpaste">복사한 근무표 가져오기</button></div>
+      <label for="bktext" class="note">버튼이 안 되면 아래 칸을 길게 눌러 붙여 넣은 뒤 「칸의 내용 가져오기」를 눌러요.</label>
+      <textarea id="bktext" spellcheck="false"></textarea>
+      <div class="row"><button type="button" class="btn ghost" id="bkload">칸의 내용 가져오기</button></div>
+    </div>
+    <div class="card set">
+      <h2 style="margin:0">백업</h2>
+      <p class="note">근무표는 이 기기에만 저장돼요. 폰을 바꿀 때는 복사해서 새 폰의 위 칸에 붙여 넣으세요.</p>
+      <div class="row"><button type="button" class="btn ghost" id="bkcopy">전체 근무표 복사</button></div>
+    </div>
+    <details class="card" id="paid">
+      <summary>앱에서 사진 바로 읽기 (유료, API 키 필요)</summary>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
     <label class="drop" id="drop">
       <strong>근무표 사진 고르기</strong>
       <span>찍어 둔 사진이나 지금 찍은 사진을 올려 주세요. 옆으로 누운 사진도 괜찮아요.</span>
@@ -244,26 +264,15 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
     </div>
     <div class="status" id="pstatus" hidden></div>
     <div id="review" hidden style="display:flex;flex-direction:column;gap:12px"></div>
-    <div class="card set">
+    <div class="set">
       <h2 style="margin:0">사진 읽기 설정</h2>
       <label for="apikey" class="note">Anthropic API 키 (sk-ant-로 시작). 이 기기에만 저장되고, 사진을 읽을 때 api.anthropic.com 으로만 보내요.</label>
       <input type="password" id="apikey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
       <div class="row"><button type="button" class="btn ghost" id="keysave">키 저장</button><button type="button" class="btn ghost" id="keydel">키 지우기</button><span class="note" id="keystate"></span></div>
       <p class="note">키는 <a href="https://platform.claude.com/settings/keys" style="color:var(--accent)">platform.claude.com</a> 에서 만들 수 있어요. 사진 한 장을 읽을 때마다 사용료가 조금 나와요.</p>
     </div>
-    <div class="card set">
-      <h2 style="margin:0">백업</h2>
-      <p class="note">근무표는 이 기기에만 저장돼요. 폰을 바꾸거나 다른 기기에서도 보려면 복사해서 옮겨 주세요.</p>
-      <div class="row"><button type="button" class="btn ghost" id="bkcopy">전체 근무표 복사</button></div>
-      <label for="bktext" class="note">다른 기기에서 복사한 내용 붙여넣기</label>
-      <textarea id="bktext" spellcheck="false"></textarea>
-      <div class="row"><button type="button" class="btn ghost" id="bkload">붙여넣은 근무표 가져오기</button></div>
-    </div>
-    <ol class="steps" id="howto">
-      <li>사진을 올리고 표 부분을 잡아요.</li>
-      <li>읽은 결과를 표로 확인하고, 틀린 칸은 눌러서 고쳐요.</li>
-      <li>저장하면 달력에 그 달이 추가돼요.</li>
-    </ol>
+      </div>
+    </details>
   </section>
 </div>
 <div id="toast" role="status" hidden></div>
@@ -389,7 +398,7 @@ function renderNext(){
   }
   var el=$('#nextcard');
   if(!state.me){el.innerHTML='<div><div class="what">내 이름을 정해 주세요</div><div class="with">위에서 내 이름을 누른 뒤 달력 아래의 나로 설정을 누르면 돼요.</div></div>';return}
-  if(!found){el.innerHTML='<div><div class="lbl">'+esc(state.me)+' 님</div><div class="what">앞으로 잡힌 근무가 없어요</div><div class="with">다음 달 근무표 사진을 추가해 보세요.</div></div>';return}
+  if(!found){el.innerHTML='<div><div class="lbl">'+esc(state.me)+' 님</div><div class="what">앞으로 잡힌 근무가 없어요</div><div class="with">다음 달 근무표를 추가해 보세요.</div></div>';return}
   var k=kind(found.c), mm=state.months[ymOf(found.y,found.mo)], ms=mates(mm,state.me,found.d);
   var when=found.i===0?'오늘':found.i===1?'내일':found.i+'일 뒤';
   el.innerHTML='<div class="big k-'+k+'">'+esc(short(found.c))+'</div><div><div class="lbl">'+esc(state.me)+' 님의 다음 근무 · '+when+'</div>'+
@@ -508,7 +517,7 @@ $('#file').addEventListener('change',function(){
   var done=function(src,w,h){
     var s=Math.min(1,3200/Math.max(w,h)); imp.cv.width=Math.round(w*s); imp.cv.height=Math.round(h*s);
     imp.cv.getContext('2d').drawImage(src,0,0,imp.cv.width,imp.cv.height);
-    imp.crop=null; showCrop(); $('#stagewrap').hidden=false; $('#review').hidden=true; $('#howto').hidden=true; pstatus('');
+    imp.crop=null; showCrop(); $('#stagewrap').hidden=false; $('#review').hidden=true;  pstatus('');
   };
   var viaImg=function(){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){done(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.onerror=function(){pstatus('이 사진을 열 수 없어요. JPG나 PNG 사진으로 다시 골라 주세요.',true)};im.src=u};
   if(window.createImageBitmap)createImageBitmap(f,{imageOrientation:'from-image'}).then(function(bm){done(bm,bm.width,bm.height)},viaImg); else viaImg();
@@ -595,7 +604,7 @@ function callClaude(key,blobs,signal){
 $('#read').onclick=function(){
   if(imp.busy)return;
   var key=getKey();
-  if(!key){pstatus('먼저 아래 사진 읽기 설정에 API 키를 저장해 주세요.',true);$('#apikey').focus();return}
+  if(!key){pstatus('먼저 아래에 API 키를 저장해 주세요.',true);return}
   imp.busy=true;$('#read').disabled=true;$('#stop').hidden=false;$('#review').hidden=true;pstatus('사진을 읽는 중이에요. 보통 30초에서 2분쯤 걸려요. 화면을 켜 둔 채로 기다려 주세요…');
   var ctl=imp.ctl=new AbortController();
   var fin=function(){imp.busy=false;$('#read').disabled=false;$('#stop').hidden=true};
@@ -618,9 +627,14 @@ $('#keydel').onclick=function(){try{localStorage.removeItem('duty.key')}catch(e)
 keyState();
 $('#bkcopy').onclick=function(){
   var t=JSON.stringify({app:'duty',me:state.me,months:state.months});
-  var done=function(){toast('복사했어요. 다른 기기의 백업 칸에 붙여 넣으세요.')};
+  var done=function(){toast('복사했어요. 새 기기의 근무표 추가 탭에서 가져오세요.')};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){$('#bktext').value=t;toast('아래 칸의 내용을 직접 복사해 주세요.')});
   else{$('#bktext').value=t;toast('아래 칸의 내용을 직접 복사해 주세요.')}
+};
+$('#bkpaste').onclick=function(){
+  var no=function(){toast('붙여넣기가 막혀 있어요. 아래 칸에 직접 붙여 넣어 주세요.');$('#bktext').focus()};
+  if(!(navigator.clipboard&&navigator.clipboard.readText)){no();return}
+  navigator.clipboard.readText().then(function(t){if(!t){no();return}$('#bktext').value=t;$('#bkload').click()},no);
 };
 $('#bkload').onclick=function(){
   var v;try{v=JSON.parse($('#bktext').value)}catch(e){v=null}
@@ -672,7 +686,7 @@ $('#review').addEventListener('click',function(e){
     if(dup){pstatus('같은 이름이 두 번 있어요. 이름을 다르게 고쳐 주세요.',true);return}
     var doc={ym:ymOf(r.year,r.month),year:r.year,month:r.month,ward:r.ward,people:r.people.map(function(p){return{name:p.name,role:p.role,days:p.days}})};
     state.ym=doc.ym;state.day=null;state.view=null;saveMonth(doc);pickDefaults();if(!state.me)toast('저장했어요. 달력에서 내 이름을 누르고 나로 설정해 주세요.');
-    $('#review').hidden=true;$('#stagewrap').hidden=true;$('#howto').hidden=false;$('#file').value='';imp.result=null;pstatus('');
+    $('#review').hidden=true;$('#stagewrap').hidden=true;$('#file').value='';imp.result=null;pstatus('');
     if(state.me)toast(doc.year+'년 '+doc.month+'월 근무표를 저장했어요.');location.hash='#calendar';route();
   }
 });
