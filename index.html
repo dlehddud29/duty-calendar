@@ -173,6 +173,15 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
 .rv .nmcol input{width:78px;border:1px solid var(--line);border-radius:7px;background:var(--surface);padding:4px 6px;font-size:13px}
 .rv tr.bad .nmcol{box-shadow:inset 3px 0 0 var(--warn)}
 .flags{margin:0;padding-left:18px;font-size:13px;color:var(--warn)}
+.zoomwrap{overflow:auto;max-height:62vh;border-radius:12px;border:1px solid var(--line);background:var(--surface);line-height:0;-webkit-overflow-scrolling:touch}
+.zoomwrap canvas{display:block;max-width:none;cursor:crosshair}
+.rv tr.ph th,.rv tr.ph td{border-bottom:0;line-height:0;background:#fff}
+.rv tr.ph canvas{display:block;width:100%;height:auto}
+.rv tr.ph .nmcol{padding:0}
+.rv td button.un{box-shadow:inset 0 0 0 2px #E8730C}
+.cnt{display:inline-flex;align-items:center;gap:8px}
+.cnt b{min-width:44px;text-align:center}
+.cnt button{width:40px;height:40px;padding:0;font-size:20px}
 .set{display:flex;flex-direction:column;gap:10px}
 .set input[type=password],.set textarea{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:9px 10px;font-size:15px;width:100%;font-family:inherit;color:inherit}
 .set textarea{min-height:70px;font-size:12px}
@@ -227,13 +236,38 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <section class="card" id="budcard" hidden></section>
 
   <section id="v-photo" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div class="card set" id="scan">
+      <h2 style="margin:0">사진으로 근무표 넣기</h2>
+      <p class="note">인터넷도 키도 필요 없어요. 사진은 이 폰 밖으로 나가지 않아요.</p>
+      <label class="drop" id="sdrop">
+        <strong>근무표 사진 고르기</strong>
+        <span>표가 사진에 크게, 글자가 또렷하게 나오도록 찍어 주세요.</span>
+        <input type="file" id="sfile" accept="image/*">
+      </label>
+      <div id="swork" hidden style="display:flex;flex-direction:column;gap:10px">
+        <div class="meta">
+          <label>연도<input id="s-year" type="number" inputmode="numeric"></label>
+          <label>월<input id="s-month" type="number" inputmode="numeric" min="1" max="12"></label>
+        </div>
+        <div class="status" id="sguide" role="status"></div>
+        <div class="zoomwrap" id="szoom"><canvas id="scv"></canvas></div>
+        <div class="row">
+          <button type="button" class="btn ghost" id="sredo">다시 누르기</button>
+          <button type="button" class="btn ghost" id="sbig">크게</button>
+          <button type="button" class="btn ghost" id="ssmall">작게</button>
+          <button type="button" class="btn ghost" id="srot">90° 돌리기</button>
+        </div>
+        <div class="row" id="srows" hidden>
+          <span class="note">사람 수가 다르면 고쳐 주세요</span>
+          <span class="cnt"><button type="button" class="btn ghost" id="sminus" aria-label="한 명 줄이기">−</button><b id="scount"></b><button type="button" class="btn ghost" id="splus" aria-label="한 명 늘리기">+</button></span>
+        </div>
+      </div>
+    </div>
+    <div class="status" id="pstatus" hidden></div>
+    <div id="review" hidden style="display:flex;flex-direction:column;gap:12px"></div>
     <div class="card set">
-      <h2 style="margin:0">새 근무표 넣기 (무료)</h2>
-      <ol class="steps" id="howto">
-        <li>Claude 앱의 「간호 근무 달력」 페이지에서 근무표 사진을 읽고 저장해요.</li>
-        <li>그 페이지의 「전체 근무표」 탭에서 「설치한 앱으로 옮기기」를 눌러 복사해요.</li>
-        <li>여기로 돌아와 아래 버튼을 눌러요.</li>
-      </ol>
+      <h2 style="margin:0">복사해 둔 근무표 가져오기</h2>
+      <p class="note">다른 폰에서 「전체 근무표 복사」로 복사한 내용을 가져와요.</p>
       <div class="row"><button type="button" class="btn" id="bkpaste">복사한 근무표 가져오기</button></div>
       <label for="bktext" class="note">버튼이 안 되면 아래 칸을 길게 눌러 붙여 넣은 뒤 「칸의 내용 가져오기」를 눌러요.</label>
       <textarea id="bktext" spellcheck="false"></textarea>
@@ -245,7 +279,7 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
       <div class="row"><button type="button" class="btn ghost" id="bkcopy">전체 근무표 복사</button></div>
     </div>
     <details class="card" id="paid">
-      <summary>앱에서 사진 바로 읽기 (무료 Google 키 또는 유료 키)</summary>
+      <summary>다른 방법: AI에게 보내서 읽기 (Google 무료 키 또는 유료 키)</summary>
       <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
     <label class="drop" id="drop">
       <strong>근무표 사진 고르기</strong>
@@ -262,8 +296,6 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
         <button type="button" class="btn ghost" id="stop" hidden>멈추기</button>
       </div>
     </div>
-    <div class="status" id="pstatus" hidden></div>
-    <div id="review" hidden style="display:flex;flex-direction:column;gap:12px"></div>
     <div class="set">
       <h2 style="margin:0">사진 읽기 설정</h2>
       <label for="apikey" class="note">API 키. 이 기기에만 저장되고, 사진을 읽을 때 그 키를 만든 곳(Google 또는 Anthropic)으로만 보내요.</label>
@@ -278,6 +310,7 @@ table.ro{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
 </div>
 <div id="toast" role="status" hidden></div>
 
+<script src="reader.js"></script>
 <script>
 (function(){
 'use strict';
@@ -704,45 +737,169 @@ $('#bkload').onclick=function(){
   saveLocal();$('#bktext').value='';pickDefaults();toast(n+'개 달의 근무표를 가져왔어요.');location.hash='#calendar';route();
 };
 
+
+/* ---------- 사진을 이 기기에서 읽기 ---------- */
+var R=window.DutyReader, scan={src:null,img:null,taps:[],grid:null,rows:0,zoom:1};
+function sguide(html,err){var s=$('#sguide');s.innerHTML=html;s.className='status'+(err?' err':'')}
+function sYM(){var y=parseInt($('#s-year').value,10),m=parseInt($('#s-month').value,10);return(y>2000&&y<2100&&m>=1&&m<=12)?{y:y,m:m}:null}
+function learned(){try{var v=JSON.parse(localStorage.getItem('duty.protos')||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
+function sStep(){
+  var ym=sYM(),n=ym?dim(ym.y,ym.m):0,k=scan.taps.length;
+  if(!ym){sguide('먼저 위에 근무표의 연도와 월을 적어 주세요.',true);return}
+  sguide(['사진을 손가락으로 밀어서 표를 찾아 주세요.<br><b>① 맨 위 사람</b> 줄의 <b>1일</b> 칸을 눌러 주세요.',
+    '<b>②</b> 같은 줄(맨 위 사람)의 <b>'+n+'일</b> 칸을 눌러 주세요. 사진을 옆으로 밀면 나와요.',
+    '<b>③ 맨 아래 사람</b> 줄의 <b>'+n+'일</b> 칸을 눌러 주세요.',
+    '<b>④</b> 같은 줄(맨 아래 사람)의 <b>1일</b> 칸을 눌러 주세요.'][k]||'');
+}
+function sDraw(){
+  var c=$('#scv'),s=scan.src;if(!s)return;
+  if(c.width!==s.width||c.height!==s.height){c.width=s.width;c.height=s.height}
+  c.style.width=Math.round(scan.zoom)+'px';
+  var x=c.getContext('2d'),u=s.width/scan.zoom; // u: 화면 1px 에 해당하는 사진 픽셀
+  x.drawImage(s,0,0);
+  var g=scan.grid;
+  if(g){
+    x.strokeStyle='rgba(220,30,30,.85)';x.lineWidth=Math.max(1,1.2*u);x.beginPath();
+    var i,t,p;
+    for(i=0;i<=g.cols;i++){for(t=0;t<=g.rows;t++){p=R.point(g,i,t);t?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y)}}
+    for(i=0;i<=g.rows;i++){for(t=0;t<=g.cols;t++){p=R.point(g,t,i);t?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y)}}
+    x.stroke();
+  }
+  scan.taps.forEach(function(q,k){
+    var r=13*u;x.beginPath();x.arc(q.x,q.y,r,0,7);x.fillStyle='rgba(220,30,30,.88)';x.fill();
+    x.fillStyle='#fff';x.font='bold '+Math.round(15*u)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(k+1),q.x,q.y);
+  });
+}
+function sReset(keepPhoto){scan.taps=[];scan.grid=null;scan.rows=0;$('#srows').hidden=true;$('#review').hidden=true;imp.result=null;pstatus('');if(keepPhoto){sDraw();sStep()}}
+$('#sfile').addEventListener('change',function(){
+  var f=this.files&&this.files[0]; if(!f)return;
+  var done=function(src,w,h){
+    var k=Math.min(1,3000/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+    c.getContext('2d').drawImage(src,0,0,c.width,c.height);scan.src=c;scan.img=null;
+    /* 칸 하나가 손가락으로 누르기 좋은 크기가 되도록 크게 보여 준다 */
+    scan.zoom=Math.max($('#szoom').clientWidth||320,c.width>=c.height?2200:1300);
+    if(!sYM()){var l=yms(),t=today(),y=t.y,m=t.m;if(l.length){var last=l[l.length-1].split('-');y=+last[0];m=+last[1]+1;if(m>12){m=1;y++}}$('#s-year').value=y;$('#s-month').value=m}
+    $('#swork').hidden=false;sReset(true);
+  };
+  var viaImg=function(){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){done(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.onerror=function(){$('#swork').hidden=true;pstatus('이 사진을 열 수 없어요. 다른 사진으로 다시 골라 주세요.',true)};im.src=u};
+  if(window.createImageBitmap)createImageBitmap(f,{imageOrientation:'from-image'}).then(function(bm){done(bm,bm.width,bm.height)},viaImg); else viaImg();
+});
+$('#srot').onclick=function(){
+  var c=scan.src;if(!c)return;var t=document.createElement('canvas');t.width=c.height;t.height=c.width;
+  var x=t.getContext('2d');x.translate(t.width,0);x.rotate(Math.PI/2);x.drawImage(c,0,0);
+  scan.zoom=scan.zoom*t.width/c.width;scan.src=t;scan.img=null;sReset(true);
+};
+function sZoom(k){if(!scan.src)return;var w=$('#szoom'),cx=(w.scrollLeft+w.clientWidth/2)/scan.zoom,cy=(w.scrollTop+w.clientHeight/2)/scan.zoom;
+  scan.zoom=Math.min(6000,Math.max(w.clientWidth||320,scan.zoom*k));sDraw();w.scrollLeft=cx*scan.zoom-w.clientWidth/2;w.scrollTop=cy*scan.zoom-w.clientHeight/2}
+$('#sbig').onclick=function(){sZoom(1.35)};$('#ssmall').onclick=function(){sZoom(1/1.35)};
+$('#sredo').onclick=function(){sReset(true)};
+$('#s-year').onchange=$('#s-month').onchange=function(){if(scan.src)sReset(true)};
+$('#scv').addEventListener('click',function(e){
+  if(!scan.src||scan.taps.length>=4)return; if(!sYM()){sStep();return}
+  var c=this,r=c.getBoundingClientRect(),k=c.width/r.width;
+  scan.taps.push({x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k});sDraw();
+  if(scan.taps.length<4){sStep();return}
+  var t=scan.taps,w=Math.abs(t[1].x-t[0].x);
+  if(!(t[1].x-t[0].x>w*0.5&&t[2].x-t[3].x>w*0.5&&t[3].y>t[0].y&&t[2].y>t[1].y)){scan.taps=[];sDraw();sguide('누른 순서가 달라요. 글자가 똑바로 보이게 돌린 뒤 ①부터 다시 눌러 주세요.<br>① 맨 위 사람의 1일 → ② 맨 위 사람의 말일 → ③ 맨 아래 사람의 말일 → ④ 맨 아래 사람의 1일',true);return}
+  sguide('읽는 중이에요…');setTimeout(function(){sRun(0)},30);
+});
+function sGray(){
+  if(scan.img)return scan.img;
+  var c=scan.src,d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,g=new Uint8Array(c.width*c.height);
+  for(var i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  return scan.img={g:g,w:c.width,h:c.height};
+}
+function sRun(rowsWanted){
+  var ym=sYM(),img,rows,g;
+  try{
+    img=sGray();var cols=dim(ym.y,ym.m),taps=scan.taps;
+    rows=rowsWanted||R.countRows(img,taps);
+    if(!(rows>=2&&rows<=60)){scan.taps=[];sDraw();sguide('표의 줄을 찾지 못했어요. 「크게」를 눌러 칸 한가운데를 다시 눌러 주세요.',true);return}
+    var fitAt=function(tp){return R.fitGrid(img,R.cornersFromCenters(tp,cols,rows),cols,rows)};
+    g=fitAt(taps);
+    var we=[];for(var d=1;d<=cols;d++){var wd=new Date(ym.y,ym.m-1,d).getDay();we.push(wd===0||wd===6)}
+    var sh=R.columnShift(img,g,we);
+    if(sh){var ex={x:(taps[1].x-taps[0].x)/(cols-1),y:(taps[1].y-taps[0].y)/(cols-1)};g=fitAt(taps.map(function(p){return{x:p.x+sh*ex.x,y:p.y+sh*ex.y}}))}
+    var res=R.read(img,g,R.protos(learned()));
+  }catch(err){scan.taps=[];sDraw();sguide('읽는 중에 문제가 생겼어요. 다시 눌러 주세요.',true);return}
+  scan.grid=g;scan.rows=rows;sDraw();$('#srows').hidden=false;$('#scount').textContent=rows+'명';
+  var prevYm=yms().filter(function(k){return k<ymOf(ym.y,ym.m)}).pop()||yms().pop(),prev=prevYm?state.months[prevYm]:null;
+  var people=res.map(function(row,i){var old=prev&&prev.people[i];
+    return{role:old?old.role:'',name:old?old.name:'',days:row.map(function(c){return c.code}),unsure:row.map(function(c){return!c.sure}),feat:row.map(function(c){return c.f}),touched:{}}});
+  imp.result={year:ym.y,month:ym.m,ward:prev?prev.ward:'',people:people,cv:{img:img,g:g,poor:g.quality<0.965,names:!!prev}};
+  sguide(g.quality<0.965?'빨간 선이 표의 칸과 잘 맞지 않아요. 「다시 누르기」를 눌러 칸 한가운데를 다시 눌러 주세요.':'빨간 선이 표의 칸에 맞게 그려졌는지 보고, 아래에서 읽은 결과를 확인해 주세요.',g.quality<0.965);
+  renderReview();
+}
+$('#sminus').onclick=function(){if(scan.rows>2)sRun(scan.rows-1)};
+$('#splus').onclick=function(){if(scan.rows&&scan.rows<60)sRun(scan.rows+1)};
+function paint(cv,pt){cv.width=pt.w;cv.height=pt.h;var x=cv.getContext('2d'),im=x.createImageData(pt.w,pt.h),d=im.data;for(var i=0,j=0;i<pt.g.length;i++,j+=4){d[j]=d[j+1]=d[j+2]=pt.g[i];d[j+3]=255}x.putImageData(im,0,0)}
+
 function renderReview(){
   var r=imp.result,n=dim(r.year,r.month),first=new Date(r.year,r.month-1,1).getDay();
   var meIdx=-1;r.people.forEach(function(p,i){if(p.name===state.me)meIdx=i});
   var bad=r.people.map(mismatch);
   var h='<div class="card"><h2>읽은 결과를 확인해 주세요</h2><div class="meta">'+
+    (r.cv?'<label>근무표<input type="text" value="'+r.year+'년 '+r.month+'월" disabled></label>':
     '<label>연도<input id="rv-year" type="number" inputmode="numeric" value="'+r.year+'"></label>'+
-    '<label>월<input id="rv-month" type="number" inputmode="numeric" min="1" max="12" value="'+r.month+'"></label>'+
+    '<label>월<input id="rv-month" type="number" inputmode="numeric" min="1" max="12" value="'+r.month+'"></label>')+
     '<label>병동<input id="rv-ward" class="wide" type="text" value="'+esc(r.ward)+'"></label></div>'+
-    '<p class="note" style="margin-top:10px;color:var(--warn)">읽은 값은 칸이 옆으로 밀려 틀릴 수 있어요. 저장하기 전에 사진과 한 줄씩 꼭 대조해 주세요.</p>'+
+    (r.cv?'<p class="note" style="margin-top:10px">줄마다 위는 <b>사진</b>, 아래는 <b>읽은 값</b>이에요. 서로 다른 칸이 있는지 봐 주세요. <b style="color:#E8730C">주황색 테두리</b>는 자신 없는 칸이에요.'+(r.cv.names?' 이름은 지난달 순서대로 넣었으니 사진과 다르면 고쳐 주세요.':' 이름은 사진을 보고 적어 주세요. 다음 달부터는 자동으로 채워져요.')+'</p>'
+      :'<p class="note" style="margin-top:10px;color:var(--warn)">읽은 값은 칸이 옆으로 밀려 틀릴 수 있어요. 저장하기 전에 사진과 한 줄씩 꼭 대조해 주세요.</p>')+
     '<p class="note" style="margin-top:6px">틀린 칸은 눌러서 D → E → N → 오프 → 연차 → 빈칸 순서로 바꿀 수 있어요.'+(meIdx<0?' 저장한 뒤 달력에서 내 이름을 설정해 주세요.':'')+'</p>'+
     '<ul class="flags" id="rv-flags"></ul></div>';
   h+='<div class="scroll"><table class="ro rv"><thead><tr><th class="nmcol">이름</th>';
   for(var d=1;d<=n;d++){var wd=(first+d-1)%7;h+='<th class="'+(wd===0?'we':wd===6?'sa':'')+'">'+d+'<br>'+WD[wd]+'</th>'}
   h+='</tr></thead><tbody>';
+  if(r.cv)h+='<tr class="ph"><th class="nmcol"></th><td colspan="'+n+'"><canvas id="rv-head"></canvas></td></tr>';
   r.people.forEach(function(p,i){
+    if(r.cv)h+='<tr class="ph"><th class="nmcol"><canvas data-nm="'+i+'"></canvas></th><td colspan="'+n+'"><canvas data-st="'+i+'"></canvas></td></tr>';
     h+='<tr data-row="'+i+'" class="'+(bad[i]?'bad':'')+'"><th class="nmcol"><input id="rv-name-'+i+'" type="text" aria-label="'+(i+1)+'번째 이름" value="'+esc(p.name)+'"></th>';
-    for(var d=0;d<n;d++){var c=p.days[d];h+='<td><button type="button" class="k-'+kind(c)+'" data-rv="'+i+'" data-d="'+d+'">'+esc(c==='/'?'·':c)+'</button></td>'}
+    for(var d=0;d<n;d++){var c=p.days[d];h+='<td><button type="button" class="k-'+kind(c)+(p.unsure&&p.unsure[d]?' un':'')+'" data-rv="'+i+'" data-d="'+d+'">'+esc(c==='/'?'·':c)+'</button></td>'}
     h+='</tr>';
   });
   h+='</tbody></table></div><div class="row"><button type="button" class="btn" id="rv-save">달력에 저장</button><span class="note" id="rv-over"></span></div>';
   var el=$('#review');el.innerHTML=h;el.hidden=false;flags();
+  if(r.cv){
+    /* 사진에서 그 줄을 그대로 잘라 보여 준다: 날짜 머리글, 이름 칸, 근무 칸 */
+    var g=r.cv.g,img=r.cv.img;
+    paint($('#rv-head'),R.patch(img,g,-2,0,0,g.cols,40));
+    r.people.forEach(function(p,i){
+      paint(el.querySelector('canvas[data-st="'+i+'"]'),R.patch(img,g,i,i+1,0,g.cols,40));
+      paint(el.querySelector('canvas[data-nm="'+i+'"]'),R.patch(img,g,i,i+1,-6.8,-3.0,40));
+    });
+  }
 }
 function flags(){
   var r=imp.result,items=[];
   r.people.forEach(function(p,i){var m=mismatch(p),tr=document.querySelector('#review tr[data-row="'+i+'"]');if(tr)tr.className=m?'bad':'';if(m)items.push((p.name||(i+1)+'번째 줄')+': '+m)});
   var ul=$('#rv-flags');ul.textContent='';items.forEach(function(t){var li=document.createElement('li');li.textContent='합계가 안 맞아요. '+t;ul.appendChild(li)});
+  if(r.cv){var un=0,q=0;r.people.forEach(function(p){p.days.forEach(function(c,d){if(c==='?')q++;else if(p.unsure[d]&&!p.touched[d])un++})});
+    var add=function(t){var li=document.createElement('li');li.textContent=t;ul.appendChild(li)};
+    if(r.cv.poor)add('칸이 표와 잘 맞지 않았어요. 사진 줄이 칸마다 반듯하게 잘려 있지 않으면 위에서 「다시 누르기」를 해 주세요.');
+    if(q)add('읽지 못한 칸(?)이 '+q+'개 있어요. 눌러서 맞는 근무로 바꿔 주세요.');
+    if(un)add('자신 없는 칸이 '+un+'개 있어요. 주황색 테두리 칸을 사진과 견주어 봐 주세요.')}
   var ym=ymOf(r.year,r.month);$('#rv-over').textContent=state.months[ym]?r.year+'년 '+r.month+'월 근무표가 이미 있어요. 저장하면 새로 읽은 것으로 바뀝니다.':'';
 }
 var CYCLE=['D','E','N','/','연',''];
 $('#review').addEventListener('click',function(e){
   var b=e.target.closest('[data-rv]');
   if(b){var p=imp.result.people[+b.dataset.rv],d=+b.dataset.d,i=CYCLE.indexOf(p.days[d]),c=CYCLE[(i+1)%CYCLE.length];
-    p.days[d]=c;b.className='k-'+kind(c);b.textContent=c==='/'?'·':c;flags();return}
+    p.days[d]=c;if(p.touched)p.touched[d]=true;b.className='k-'+kind(c);b.textContent=c==='/'?'·':c;flags();return}
   if(e.target.id==='rv-save'){
     var r=imp.result,names={},dup=false;
+    if(r.cv&&r.people.some(function(p){return!p.name})){pstatus('이름이 비어 있는 줄이 있어요. 사진의 이름을 보고 모두 적어 주세요.',true);return}
     r.people=r.people.filter(function(p){return p.name});
     r.people.forEach(function(p){if(names[p.name])dup=true;names[p.name]=1});
     if(!r.people.length){pstatus('이름이 있는 줄이 없어요.',true);return}
     if(dup){pstatus('같은 이름이 두 번 있어요. 이름을 다르게 고쳐 주세요.',true);return}
+    if(r.cv){
+      var left=0;r.people.forEach(function(p){p.days.forEach(function(c){if(c==='?')left++})});
+      if(left){pstatus('읽지 못한 칸(?)이 '+left+'개 남아 있어요. 눌러서 맞는 근무로 바꿔 주세요.',true);return}
+      /* 사용자가 고친 칸의 글자 모양을 기억해 두어 다음부터 덜 틀리게 한다 */
+      var mem=learned();r.people.forEach(function(p){Object.keys(p.touched).forEach(function(d){var f=p.feat[d],c=p.days[d];if(f&&c)mem.push({code:c,f:R.pack(f)})})});
+      try{localStorage.setItem('duty.protos',JSON.stringify(mem.slice(-150)))}catch(e){}
+      $('#swork').hidden=true;$('#sfile').value='';scan.src=null;scan.img=null;scan.taps=[];scan.grid=null;
+    }
     var doc={ym:ymOf(r.year,r.month),year:r.year,month:r.month,ward:r.ward,people:r.people.map(function(p){return{name:p.name,role:p.role,days:p.days}})};
     state.ym=doc.ym;state.day=null;state.view=null;saveMonth(doc);pickDefaults();if(!state.me)toast('저장했어요. 달력에서 내 이름을 누르고 나로 설정해 주세요.');
     $('#review').hidden=true;$('#stagewrap').hidden=true;$('#file').value='';imp.result=null;pstatus('');
